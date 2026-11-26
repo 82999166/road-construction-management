@@ -1,0 +1,1 @@
+ALTER TABLE `outsource_contracts` ADD `contractDocument` json;

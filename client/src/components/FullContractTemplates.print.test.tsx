@@ -6,7 +6,9 @@ describe("完整合同模板独立打印", () => {
     const html = buildFullContractTemplatePrintHtml("合同正文\n<未经转义的标签>");
 
     expect(html).toContain("合同模板预览");
-    expect(html).toContain("合同正文<br />&lt;未经转义的标签&gt;");
-    expect(html).toContain("仅供合同草案核对，不写入合同台账");
+    expect(html).toContain("合同正文");
+    expect(html).toContain("&lt;未经转义的标签&gt;");
+    expect(html).toContain("white-space:pre-wrap");
+    expect(html).not.toContain("<未经转义的标签>");
   });
 });

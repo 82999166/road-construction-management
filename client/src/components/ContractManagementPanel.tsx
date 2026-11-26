@@ -44,6 +44,9 @@ import { formatChinaDate, toDeviceDateInput } from "@/lib/businessTime";
 import FullContractTemplates, {
   type FullContractTemplate,
 } from "@/components/FullContractTemplates";
+import ContractAssetPicker from "@/components/ContractAssetPicker";
+import type { ContractAssetSnapshot, ContractAssetOption } from "@shared/contractDocument";
+import { assetKey, commonCounterparty, composeContractText, printContractText, HISTORICAL_CONTRACT_BODY } from "@/lib/contractPresentation";
 
 type ProjectOption = { id: number; name: string };
 type ContractType =
@@ -78,6 +81,9 @@ type ContractForm = {
   endDate: string;
   contractSummary: string;
   remarks: string;
+  contractBody: string | null;
+  documentLoaded: boolean;
+  selectedAssets: Array<ContractAssetOption | ContractAssetSnapshot>;
 };
 
 const blank = (projectId = ""): ContractForm => ({
@@ -93,6 +99,9 @@ const blank = (projectId = ""): ContractForm => ({
   endDate: "",
   contractSummary: "",
   remarks: "",
+  contractBody: null,
+  documentLoaded: false,
+  selectedAssets: [],
 });
 const contractTypeLabel: Record<ContractType, string> = {
   transport: "渣土车运输",
@@ -390,6 +399,12 @@ export default function ContractManagementPanel({
           : {}),
         contractSummary: form.contractSummary.trim() || null,
         remarks: form.remarks.trim() || null,
+        ...(form.documentLoaded
+          ? {
+              contractBody: form.contractBody,
+              assetRefs: form.selectedAssets.map(asset => ({ kind: asset.kind, id: asset.id })),
+            }
+          : {}),
       });
       if (current()) {
         toast.success(form.id ? "合同台账已更新" : "外包合同已建立");
@@ -454,12 +469,23 @@ export default function ContractManagementPanel({
       pricingMethod: template.pricingMethod,
       unit: template.unit,
       contractSummary: template.summary,
-      remarks: `已套用《${template.title}》完整业务草案；完整合同正文请在模板库中复制、编辑并经法务/律师审阅后归档。`,
+      contractBody: template.body,
+      documentLoaded: true,
+      selectedAssets: [],
+      remarks: `已套用《${template.title}》完整业务草案；正文为业务草案，请经法务/律师审阅后归档。`,
     });
     setDialogOpen(true);
     toast.success(
       `已套用${template.title}的商务摘要，请继续补全相对方、单价、金额和日期`
     );
+  };
+  const printRowContract = (row: (typeof rows)[number]) => {
+    const document = row.contractDocument;
+    const body = document?.body || HISTORICAL_CONTRACT_BODY;
+    const projectName = projects.find(project => project.id === row.projectId)?.name || `项目 #${row.projectId}`;
+    const header = `${contractTypeLabel[row.contractType]}\n合同编号：${row.contractNo}\n项目名称：${projectName}\n相对方：${row.counterpartyName}\n合同金额：¥${Number(row.contractAmount).toFixed(2)}`;
+    try { printContractText(composeContractText(header, document || { version: 1, body, assets: [] }), "合同正文与档案清单"); }
+    catch { toast.error("合同正文打印未完成，请重试"); }
   };
   const openEdit = (row: (typeof rows)[number]) => {
     if (busy.current.submit || busy.current.upload) return;
@@ -479,6 +505,9 @@ export default function ContractManagementPanel({
       endDate: row.endDate ? toDeviceDateInput(row.endDate) : "",
       contractSummary: row.contractSummary ?? "",
       remarks: row.remarks ?? "",
+      contractBody: row.contractDocument?.body ?? null,
+      documentLoaded: Boolean(row.contractDocument),
+      selectedAssets: row.contractDocument?.assets ?? [],
     });
     setDialogOpen(true);
   };
@@ -671,6 +700,11 @@ export default function ContractManagementPanel({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
+                              {(row.contractType === "transport" || row.contractType === "machinery_lease") ? (
+                                <Button size="sm" variant="outline" onClick={() => printRowContract(row)}>
+                                  查看/打印正文
+                                </Button>
+                              ) : null}
                               {row.attachmentEvidenceId ? (
                                 <Button
                                   size="sm"
@@ -799,6 +833,9 @@ export default function ContractManagementPanel({
                       setForm(current => ({
                         ...current,
                         contractType: value as ContractType,
+                        selectedAssets: value === current.contractType ? current.selectedAssets : [],
+                        documentLoaded: value === current.contractType ? current.documentLoaded : false,
+                        contractBody: value === current.contractType ? current.contractBody : null,
                       }))
                     }
                   >
@@ -831,6 +868,37 @@ export default function ContractManagementPanel({
                   />
                 </div>
               </div>
+              {(form.contractType === "transport" || form.contractType === "machinery_lease") && (
+                <ContractAssetPicker
+                  projectId={Number(form.projectId)}
+                  contractType={form.contractType}
+                  selected={form.selectedAssets}
+                  onChange={assets => setForm(current => ({
+                    ...current,
+                    documentLoaded: true,
+                    selectedAssets: assets,
+                    counterpartyName: current.counterpartyName.trim() || commonCounterparty(assets as ContractAssetOption[]) || current.counterpartyName,
+                  }))}
+                />
+              )}
+              {(form.contractType === "transport" || form.contractType === "machinery_lease") && (
+                <div className="space-y-2 rounded-xl border border-[#d8e3e0] bg-[#f7faf8] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="contract-body">完整合同正文</Label>
+                    <span className="text-xs text-slate-500">正文与设备档案快照一起保存；不自动改动租金、工资或财务结算</span>
+                  </div>
+                  <Textarea
+                    id="contract-body"
+                    aria-label="完整合同正文"
+                    className="min-h-64 text-sm leading-6"
+                    maxLength={12000}
+                    value={form.contractBody ?? ""}
+                    placeholder={form.id && !form.documentLoaded ? HISTORICAL_CONTRACT_BODY : "可从上方完整模板套用后编辑；请补充双方确认的主体、路线、租期、价格和责任分配。"}
+                    onChange={event => setForm(current => ({ ...current, contractBody: event.target.value, documentLoaded: true }))}
+                  />
+                  <p className="text-xs leading-5 text-slate-500">机械租赁草案已包含“项目部可按月通过工资渠道代付租赁费并从总租赁费扣除、操作证核验、刷边坡技术要求”；实际付款仍须在工资/结算模块另行办理。</p>
+                </div>
+              )}
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
                   <Label>计价方式</Label>

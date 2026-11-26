@@ -38,6 +38,13 @@ import { ENV } from "../_core/env";
 import { encryptSecret, decryptSecret } from "../services/secretVault";
 import { isAliyunOssPhotoStorageKey } from "../services/aliyunOssPhotoStorage";
 
+import {
+  contractBodyInput,
+  contractAssetRefsInput,
+  listContractResourceOptions,
+  prepareContractDocument,
+} from "../services/contractDocument";
+
 const contractType = z.enum([
   "transport",
   "labor_subcontract",
@@ -307,6 +314,8 @@ const contractInput = z.object({
   attachmentEvidenceId: z.number().int().positive().optional().nullable(),
   contractSummary: z.string().trim().max(1000).optional().nullable(),
   remarks: z.string().trim().max(500).optional().nullable(),
+  contractBody: contractBodyInput,
+  assetRefs: contractAssetRefsInput.optional(),
 });
 
 export const contractRouter = router({
@@ -323,6 +332,16 @@ export const contractRouter = router({
       canClose: close.allowed,
     };
   }),
+
+  resourceOptions: protectedProcedure
+    .input(z.object({ projectId: z.number().int().positive(), contractType }))
+    .query(async ({ ctx, input }) => {
+      await assertContractAccess(ctx, "read");
+      await assertProjectInCurrentScope(ctx, input.projectId);
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "数据库连接暂不可用" });
+      return listContractResourceOptions(db, input.projectId, input.contractType);
+    }),
 
   list: protectedProcedure
     .input(
@@ -525,12 +544,9 @@ export const contractRouter = router({
 
   save: protectedProcedure
     .input(
-      z.intersection(
-        contractInput,
-        z.object({
-          documentRequestKey: z.string().trim().min(1).max(128).optional(),
-        })
-      )
+      contractInput.extend({
+        documentRequestKey: z.string().trim().min(1).max(128).optional(),
+      }).strict()
     )
     .mutation(async ({ ctx, input }) => {
       const user = requireAuthenticatedUser(ctx);
@@ -585,6 +601,13 @@ export const contractRouter = router({
           });
           await assertContractWriteAccess(ctx, input.id);
           await assertProjectInCurrentScope(ctx, input.projectId);
+          // The evidence helper has already locked the real parent. Check status before any
+          // resource read, then collect new snapshots only after fresh contract authorisation.
+          if (input.id) assertEditableContract(binding.parent, input.projectId);
+          const contractDocument = await prepareContractDocument(db, input, binding.parent);
+          // Resource lock waits must not carry stale module/project authority into the write.
+          await assertContractWriteAccess(ctx, input.id);
+          await assertProjectInCurrentScope(ctx, input.projectId);
           if (
             input.attachmentEvidenceId &&
             binding.parent?.attachmentEvidenceId !== input.attachmentEvidenceId
@@ -621,6 +644,7 @@ export const contractRouter = router({
             attachmentEvidenceId,
             contractSummary: input.contractSummary?.trim() || null,
             remarks: input.remarks?.trim() || null,
+            contractDocument,
           };
           let contractId = input.id;
           if (input.id) {

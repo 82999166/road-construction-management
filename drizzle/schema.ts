@@ -16,6 +16,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import type { TakeoffMeasurementRow } from "../shared/measurementTakeoff";
+import type { ContractDocument } from "../shared/contractDocument";
 
 /**
  * 基础用户表由 Manus OAuth 登录流程维护。
@@ -3722,6 +3723,8 @@ export const outsourceContracts = mysqlTable(
     attachmentEvidenceId: bigint("attachmentEvidenceId", { mode: "number" }),
     contractSummary: varchar("contractSummary", { length: 1000 }),
     remarks: varchar("remarks", { length: 500 }),
+    /** Optional contract text and server-captured resource details; never backfill legacy rows. */
+    contractDocument: json("contractDocument").$type<ContractDocument>(),
     createdBy: int("createdBy").notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

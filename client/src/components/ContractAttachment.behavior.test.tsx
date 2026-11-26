@@ -26,6 +26,7 @@ vi.mock("@/lib/trpc", () => ({
     contract: {
       list: { useQuery: () => ({ data: m.rows, refetch: vi.fn() }) },
       capabilities: { useQuery: () => ({ data: { canMaintain: true } }) },
+      resourceOptions: { useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) },
       save: { useMutation: () => ({ mutateAsync: m.save, isPending: false }) },
       uploadAttachment: {
         useMutation: () => ({ mutateAsync: m.upload, isPending: false }),
