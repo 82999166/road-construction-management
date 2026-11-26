@@ -31,8 +31,19 @@ export default function ContractAssetPicker({ projectId, contractType, selected,
   const keyword = search.trim().toLocaleLowerCase();
   const filtered = options.filter(asset => `${asset.label} ${asset.counterpartyName ?? ""} ${asset.fields.map(field => field.value ?? "").join(" ")}`.toLocaleLowerCase().includes(keyword));
   const selectedKeys = new Set(selected.map(assetKey));
-  return <section aria-label="系统设备选择" className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">从本项目系统选择{kind === "vehicle" ? "车辆" : "机械"}（{selected.length}/{MAX_CONTRACT_ASSETS}）</p>{selected.length > 0 ? <Button type="button" size="sm" variant="outline" onClick={() => onChange([])}>清除设备选择</Button> : null}</div>
+  const sourceLabel = kind === "vehicle" ? "系统车辆" : "系统设备（机械）";
+  return <section aria-label="系统设备或车辆选择" className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p className="text-sm font-semibold">选择系统设备或车辆（{selected.length}/{MAX_CONTRACT_ASSETS}）</p>
+        <div role="group" aria-label="系统设备或车辆来源" className="mt-2 flex flex-wrap gap-2 text-xs">
+          <span className={`rounded-full px-2.5 py-1 ${kind === "vehicle" ? "bg-[#1f5956] text-white" : "bg-muted text-muted-foreground"}`}>系统车辆</span>
+          <span className={`rounded-full px-2.5 py-1 ${kind === "machine" ? "bg-[#1f5956] text-white" : "bg-muted text-muted-foreground"}`}>系统设备（机械）</span>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">当前合同类型自动匹配：{sourceLabel}；只能选择本项目真实档案，保存时由服务器重新核验并生成快照。</p>
+      </div>
+      {selected.length > 0 ? <Button type="button" size="sm" variant="outline" onClick={() => onChange([])}>清除设备选择</Button> : null}
+    </div>
     <Input aria-label="搜索系统设备" placeholder="搜索车牌、设备名称或老板/供应商" value={search} onChange={event => setSearch(event.target.value)} />
     {query.isLoading ? <p role="status" className="text-xs">正在加载本项目设备档案…</p> : query.isError ? <div role="alert" className="text-xs"><p>{getUserFacingErrorMessage(query.error, "设备档案加载失败")}</p><Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>重试加载设备</Button></div> : !options.length ? <p className="text-xs text-muted-foreground">本项目暂无可选设备档案，请先在车辆/机械管理中录入；已有保存快照仍可保留或移除。</p> : !filtered.length ? <p className="text-xs text-muted-foreground">没有匹配的设备，请更换车牌、名称或老板关键词。</p> : <div className="max-h-48 space-y-1 overflow-y-auto">{filtered.map(asset => <label key={assetKey(asset)} className="flex cursor-pointer items-start gap-2 rounded border bg-background p-2 text-xs [overflow-wrap:anywhere]">
       <input type="checkbox" aria-label={`选择${asset.label}`} checked={selectedKeys.has(assetKey(asset))} disabled={!selectedKeys.has(assetKey(asset)) && selected.length >= MAX_CONTRACT_ASSETS} onChange={event => {
