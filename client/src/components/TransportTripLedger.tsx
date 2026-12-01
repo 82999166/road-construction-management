@@ -42,7 +42,7 @@ import {
   printColumnGroup,
 } from "@/lib/reportPrintLayout";
 import { formatChinaDateTime } from "@/lib/businessTime";
-import { formatTransportBusinessDateRange, formatTransportBusinessMonthRange, TRANSPORT_BUSINESS_DAY_NOTICE } from "@/lib/transportBusinessTime";
+import { formatTransportBusinessDate, formatTransportBusinessDateRange, formatTransportBusinessMonthRange, TRANSPORT_BUSINESS_DAY_NOTICE } from "@/lib/transportBusinessTime";
 import { formatAmount, formatQuantity } from "@shared/numberFormat";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
 import { ProtectedImagePreview } from "@/components/ProtectedImagePreview";
@@ -309,6 +309,49 @@ export default function TransportTripLedger({
       ),
     [printableTrips]
   );
+  const summaryRows = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        date: string;
+        plateNo: string;
+        route: string;
+        tripCount: number;
+        volume: number;
+        gross: number;
+        fuel: number;
+        net: number;
+      }
+    >();
+    printableTrips.forEach(item => {
+      const date = formatTransportBusinessDate(item.startAt);
+      const plateNo = item.vehiclePlateNo ?? `车辆 #${item.vehicleId}`;
+      const route = `${item.loadLocation?.name || "未设置"} → ${item.unloadLocation?.name || "未设置"}`;
+      const key = `${date}\u0000${plateNo}\u0000${route}`;
+      const current = grouped.get(key) ?? {
+        date,
+        plateNo,
+        route,
+        tripCount: 0,
+        volume: 0,
+        gross: 0,
+        fuel: 0,
+        net: 0,
+      };
+      current.tripCount += 1;
+      current.volume += Number(item.volumeCubicMeters ?? 0);
+      current.gross += Number(item.calculatedAmount ?? 0);
+      current.fuel += Number(item.fuelDeductionAmount ?? 0);
+      current.net += transportNetAmount(item);
+      grouped.set(key, current);
+    });
+    return Array.from(grouped.values()).sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.plateNo.localeCompare(b.plateNo, "zh-CN") ||
+        a.route.localeCompare(b.route, "zh-CN")
+    );
+  }, [printableTrips]);
   const selectedVehicleLabel =
     filter.vehicleId === "all"
       ? "全部车辆"
@@ -377,6 +420,33 @@ export default function TransportTripLedger({
       });
     } catch (error) {
       alert(getUserFacingErrorMessage(error, "无法打开运输打印页，请稍后重试"));
+    }
+  };
+  const printTransportSummary = () => {
+    if (!printableTrips.length) return;
+    const totals = summaryRows.reduce(
+      (current, row) => ({
+        tripCount: current.tripCount + row.tripCount,
+        volume: current.volume + row.volume,
+        gross: current.gross + row.gross,
+        fuel: current.fuel + row.fuel,
+        net: current.net + row.net,
+      }),
+      { tripCount: 0, volume: 0, gross: 0, fuel: 0, net: 0 }
+    );
+    const rows = summaryRows
+      .map(
+        (row, index) =>
+          `<tr><td class="center">${index + 1}</td><td>${escapePrintHtml(row.date)}</td><td>${escapePrintHtml(row.plateNo)}</td><td>${escapePrintHtml(row.route)}</td><td class="right">${row.tripCount}</td><td class="right">${escapePrintHtml(decimal(row.volume))}</td><td class="right">¥${escapePrintHtml(money(row.gross))}</td><td class="right">¥${escapePrintHtml(money(row.fuel))}</td><td class="right">¥${escapePrintHtml(money(row.net))}</td></tr>`
+      )
+      .join("");
+    try {
+      openA4LandscapePrintDocument({
+        title: "运输台帐汇总表",
+        bodyHtml: `<h1>运输台帐汇总表</h1><p class="sub">项目：${escapePrintHtml(projectName)}　|　期间：${escapePrintHtml(periodDescription)}　|　车辆：${escapePrintHtml(selectedVehicleLabel)}</p><p class="sub">路线：${escapePrintHtml(selectedRouteLabel)}　|　状态：${escapePrintHtml(selectedStatusLabel)}　|　按北京时间日期、车辆、线路归并　|　生成时间：${escapePrintHtml(formatChinaDateTime(new Date()))}</p><hr class="rule"><table><thead><tr><th>序号</th><th>运输日期</th><th>车辆</th><th>运输线路</th><th>趟次</th><th>方量(m³)</th><th>总运费</th><th>柴油扣款</th><th>净结算</th></tr></thead><tbody>${rows}<tr class="summary"><td colspan="4">合计：汇总 ${summaryRows.length} 组，运单 ${totals.tripCount} 趟</td><td class="right">${totals.tripCount}</td><td class="right">${escapePrintHtml(decimal(totals.volume))}</td><td class="right">¥${escapePrintHtml(money(totals.gross))}</td><td class="right">¥${escapePrintHtml(money(totals.fuel))}</td><td class="right">¥${escapePrintHtml(money(totals.net))}</td></tr></tbody></table><div class="footer"><span>制表人：________________</span><span>审核人：________________</span></div>`,
+      });
+    } catch (error) {
+      alert(getUserFacingErrorMessage(error, "无法打开运输汇总打印页，请稍后重试"));
     }
   };
 
@@ -466,6 +536,15 @@ export default function TransportTripLedger({
                 )
               }
             />
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-10 border-[#cbd7d5] bg-white text-[#284651] hover:bg-[#eff6f4]"
+              disabled={!printableTrips.length}
+              onClick={printTransportSummary}
+            >
+              <Printer className="mr-1.5 h-4 w-4" />打印汇总
+            </Button>
           </div>
           {reviewMode ? (
             <div

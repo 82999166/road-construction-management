@@ -236,6 +236,22 @@ describe("运输车辆趟次完整台账", () => {
         .replace(/,([})\]])/g, "$1")
     );
   });
+
+  it("提供独立运输台帐汇总打印，按北京时间日期、车辆和线路归并", () => {
+    const source = readFileSync(
+      new URL("./TransportTripLedger.tsx", import.meta.url),
+      "utf8"
+    );
+    const normalized = source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1");
+    expect(normalized).toContain("打印汇总");
+    expect(normalized).toContain("formatTransportBusinessDate");
+    expect(normalized).toContain("constsummaryRows=useMemo");
+    expect(normalized).toContain("按北京时间日期、车辆、线路归并");
+    expect(normalized).toContain("运输台帐汇总表");
+    expect(normalized).toContain("运输日期");
+    expect(normalized).toContain("运输线路");
+    expect(normalized).toContain("openA4LandscapePrintDocument");
+  });
 });
 
 it("将发票类型列与责任人、受控影像入口收敛到运单详情", () => {
