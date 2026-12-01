@@ -687,7 +687,9 @@ type DieselPriceForm = {
   projectId: string;
   pricePerLiter: string;
   effectiveFrom: string;
+  effectiveFromAt: string;
   effectiveTo: string;
+  effectiveToAt: string;
   status: "draft" | "active" | "disabled";
   remarks: string;
 };
@@ -1223,7 +1225,9 @@ const EMPTY_DIESEL_PRICE_FORM: DieselPriceForm = {
   projectId: "",
   pricePerLiter: "",
   effectiveFrom: toLocalDateInput(),
+  effectiveFromAt: toDeviceDateTimeInput(),
   effectiveTo: "",
+  effectiveToAt: "",
   status: "active",
   remarks: "",
 };
@@ -18796,6 +18800,7 @@ export default function AdminPage({
                           ...EMPTY_DIESEL_PRICE_FORM,
                           projectId: financeProjectId,
                           effectiveFrom: dieselDate,
+                          effectiveFromAt: `${dieselDate}T00:00`,
                         });
                         setDieselPriceDialogOpen(true);
                       }}
@@ -23281,8 +23286,18 @@ export default function AdminPage({
                   id: dieselPriceForm.id,
                   projectId: Number(dieselPriceForm.projectId),
                   pricePerLiter: Number(dieselPriceForm.pricePerLiter),
-                  effectiveFrom: dieselPriceForm.effectiveFrom,
-                  effectiveTo: dieselPriceForm.effectiveTo || null,
+                  effectiveFrom:
+                    dieselPriceForm.effectiveFromAt.slice(0, 10) ||
+                    dieselPriceForm.effectiveFrom,
+                  effectiveFromAt: new Date(
+                    dieselPriceForm.effectiveFromAt
+                  ).toISOString(),
+                  effectiveTo: dieselPriceForm.effectiveToAt
+                    ? dieselPriceForm.effectiveToAt.slice(0, 10)
+                    : null,
+                  effectiveToAt: dieselPriceForm.effectiveToAt
+                    ? new Date(dieselPriceForm.effectiveToAt).toISOString()
+                    : null,
                   status: dieselPriceForm.status,
                   remarks: dieselPriceForm.remarks || null,
                 });
@@ -23335,29 +23350,31 @@ export default function AdminPage({
                       }
                     />
                   </Field>
-                  <Field label="生效日期">
+                  <Field label="生效时间（北京时间）">
                     <Input
-                      type="date"
-                      value={dieselPriceForm.effectiveFrom}
+                      type="datetime-local"
+                      value={dieselPriceForm.effectiveFromAt}
                       onChange={event =>
                         setDieselPriceForm(current => ({
                           ...current,
-                          effectiveFrom: event.target.value,
+                          effectiveFromAt: event.target.value,
+                          effectiveFrom: event.target.value.slice(0, 10),
                         }))
                       }
                     />
                   </Field>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="截止日期">
+                  <Field label="截止时间（不含该时刻，可选）">
                     <Input
-                      type="date"
-                      min={dieselPriceForm.effectiveFrom || undefined}
-                      value={dieselPriceForm.effectiveTo}
+                      type="datetime-local"
+                      min={dieselPriceForm.effectiveFromAt || undefined}
+                      value={dieselPriceForm.effectiveToAt}
                       onChange={event =>
                         setDieselPriceForm(current => ({
                           ...current,
-                          effectiveTo: event.target.value,
+                          effectiveToAt: event.target.value,
+                          effectiveTo: event.target.value.slice(0, 10),
                         }))
                       }
                     />
@@ -23410,7 +23427,7 @@ export default function AdminPage({
                     saveDieselGuidelinePrice.isPending ||
                     !dieselPriceForm.projectId ||
                     !dieselPriceForm.pricePerLiter ||
-                    !dieselPriceForm.effectiveFrom
+                    !dieselPriceForm.effectiveFromAt
                   }
                 >
                   {saveDieselGuidelinePrice.isPending
@@ -23665,6 +23682,10 @@ export default function AdminPage({
                             effectiveFrom: dieselRefuelForm.refueledAt.slice(
                               0,
                               10
+                            ),
+                            effectiveFromAt: dieselRefuelForm.refueledAt.slice(
+                              0,
+                              16
                             ),
                             status: "active",
                           });

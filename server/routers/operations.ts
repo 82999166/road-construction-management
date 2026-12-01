@@ -111,6 +111,10 @@ import {
   assertMachineFuelWriteApplied,
 } from "../services/machineFuelLedger";
 import { protectedProcedure, router } from "../_core/trpc";
+import {
+  dieselGuidelinePriceOutput,
+  findEffectiveDieselGuidelinePrice,
+} from "../services/dieselGuidelinePrice";
 import { makeRequest, type GeocodingResult } from "../_core/map";
 import { notifyOfficialAccountBusinessEventSafely as notifyOfficialAccountBusinessEventSafelyImmediate } from "../services/businessNotifier";
 import { sendOfficialAccountDriverNotification } from "../services/officialAccountDriverBinding";
@@ -1142,26 +1146,14 @@ async function getEffectiveDieselGuidelinePrice(
     .select()
     .from(dieselGuidelinePrices)
     .where(eq(dieselGuidelinePrices.projectId, projectId))
-    .orderBy(desc(dieselGuidelinePrices.effectiveFrom));
-  const price = prices.find(
-    item =>
-      item.status === "active" &&
-      formatChinaBusinessDate(new Date(item.effectiveFrom)) <= businessDate &&
-      (!item.effectiveTo ||
-        formatChinaBusinessDate(new Date(item.effectiveTo)) >= businessDate)
-  );
+    .orderBy(
+      desc(dieselGuidelinePrices.effectiveFromAt),
+      desc(dieselGuidelinePrices.effectiveFrom)
+    );
+  const price = findEffectiveDieselGuidelinePrice(prices, occurredAt);
   return {
     businessDate,
-    price: price
-      ? {
-          id: price.id,
-          pricePerLiter: Number(price.pricePerLiter),
-          effectiveFrom: formatChinaBusinessDate(new Date(price.effectiveFrom)),
-          effectiveTo: price.effectiveTo
-            ? formatChinaBusinessDate(new Date(price.effectiveTo))
-            : null,
-        }
-      : null,
+    price: price ? dieselGuidelinePriceOutput(price) : null,
   };
 }
 

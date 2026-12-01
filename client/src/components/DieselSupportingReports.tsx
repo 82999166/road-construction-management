@@ -43,6 +43,8 @@ export interface DieselPriceHistoryRow {
   pricePerLiter: string;
   effectiveFrom: string | Date;
   effectiveTo: string | Date | null;
+  effectiveFromAt?: string | Date | null;
+  effectiveToAt?: string | Date | null;
   status: string;
   remarks: string | null;
 }
@@ -81,8 +83,8 @@ const supplierColumns: FinancialPrintColumn[] = [
 const priceColumns: FinancialPrintColumn[] = [
   { label: "记录编号" },
   { label: "指导价（元/L）" },
-  { label: "生效开始日期" },
-  { label: "生效结束日期" },
+  { label: "生效开始时间" },
+  { label: "生效截止时间（不含）" },
   { label: "状态" },
   { label: "备注" },
 ];
@@ -109,10 +111,14 @@ function priceCells(row: DieselPriceHistoryRow): Array<string | number> {
   return [
     row.id,
     row.pricePerLiter,
-    formatChinaDate(row.effectiveFrom),
-    row.effectiveTo === null
-      ? "未设置结束日期"
-      : formatChinaDate(row.effectiveTo),
+    row.effectiveFromAt
+      ? formatChinaDateTime(row.effectiveFromAt)
+      : formatChinaDate(row.effectiveFrom),
+    row.effectiveToAt
+      ? formatChinaDateTime(row.effectiveToAt)
+      : row.effectiveTo === null
+        ? "未设置结束日期"
+        : formatChinaDate(row.effectiveTo),
     priceStatus(row.status),
     row.remarks ?? "—",
   ];

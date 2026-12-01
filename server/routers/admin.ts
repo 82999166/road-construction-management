@@ -204,6 +204,10 @@ import {
 } from "../services/dieselRecordCorrection";
 import { protectedProcedure, router } from "../_core/trpc";
 import { createInAppMessage } from "./messages";
+import {
+  dieselGuidelinePriceRange,
+  findEffectiveDieselGuidelinePrice,
+} from "../services/dieselGuidelinePrice";
 
 /** 后台组织节点输入。父级为空表示顶级节点。 */
 const organizationInput = z.object({
@@ -316,17 +320,27 @@ const dieselGuidelinePriceInput = z
     projectId: z.number().int().positive(),
     pricePerLiter: z.number().gt(0, "柴油指导单价必须大于 0").max(9999.99),
     effectiveFrom: z.string().date("生效日期格式应为 YYYY-MM-DD"),
+    effectiveFromAt: z.string().datetime("生效时间格式错误").optional(),
     effectiveTo: z
       .string()
       .date("截止日期格式应为 YYYY-MM-DD")
       .nullable()
       .optional(),
+    effectiveToAt: z.string().datetime("截止时间格式错误").nullable().optional(),
     status: z.enum(["draft", "active", "disabled"]),
     remarks: z.string().trim().max(500).nullable().optional(),
   })
   .refine(
     value => !value.effectiveTo || value.effectiveTo >= value.effectiveFrom,
     { message: "截止日期不得早于生效日期", path: ["effectiveTo"] }
+  )
+  .refine(
+    value =>
+      !value.effectiveFromAt ||
+      !value.effectiveToAt ||
+      new Date(value.effectiveToAt).getTime() >
+        new Date(value.effectiveFromAt).getTime(),
+    { message: "截止时间必须晚于生效时间", path: ["effectiveToAt"] }
   );
 
 const dieselRefuelInput = z
@@ -3606,7 +3620,10 @@ export const adminRouter = router({
         const rows = await db
           .select()
           .from(dieselGuidelinePrices)
-          .orderBy(desc(dieselGuidelinePrices.effectiveFrom));
+          .orderBy(
+            desc(dieselGuidelinePrices.effectiveFromAt),
+            desc(dieselGuidelinePrices.effectiveFrom)
+          );
         return rows.filter(
           row => !input?.projectId || row.projectId === input.projectId
         );
@@ -3638,10 +3655,45 @@ export const adminRouter = router({
           effectiveTo: input.effectiveTo
             ? new Date(`${input.effectiveTo}T00:00:00Z`)
             : null,
+          effectiveFromAt: input.effectiveFromAt
+            ? new Date(input.effectiveFromAt)
+            : null,
+          effectiveToAt: input.effectiveToAt
+            ? new Date(input.effectiveToAt)
+            : null,
           status: input.status,
           remarks: input.remarks ?? null,
           createdBy: admin.id,
         };
+        const rangeFrom =
+          values.effectiveFromAt ??
+          new Date(`${input.effectiveFrom}T00:00:00+08:00`);
+        const rangeTo =
+          values.effectiveToAt ??
+          (values.effectiveTo
+            ? new Date(
+                new Date(`${input.effectiveTo}T00:00:00+08:00`).getTime() +
+                  24 * 60 * 60_000
+              )
+            : null);
+        const existingRows = await db
+          .select()
+          .from(dieselGuidelinePrices)
+          .where(eq(dieselGuidelinePrices.projectId, input.projectId));
+        const overlaps = existingRows.some(row => {
+          if (row.id === input.id || row.status === "disabled" || input.status === "disabled")
+            return false;
+          const existingRange = dieselGuidelinePriceRange(row);
+          return (
+            (!rangeTo || existingRange.from < rangeTo) &&
+            (!existingRange.to || rangeFrom < existingRange.to)
+          );
+        });
+        if (overlaps)
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "同一项目的指导价生效时间区间与已有启用/草稿记录重叠，请调整时间后再保存",
+          });
         if (input.id) {
           const [existing] = await db
             .select({ id: dieselGuidelinePrices.id })
@@ -4367,10 +4419,10 @@ export const adminRouter = router({
                 message: "已结算或已作废趟次不得新增柴油扣款",
               });
           }
-          const refuelDate = chinaBusinessDate(input.refueledAt);
           const preservePriceSnapshot = Boolean(
             existing &&
-              chinaBusinessDate(existing.refueledAt) === refuelDate &&
+              new Date(existing.refueledAt).getTime() ===
+                new Date(input.refueledAt).getTime() &&
               existing.supplyMethod === input.supplyMethod &&
               (existing.actualUnitPrice === null ? null : Number(existing.actualUnitPrice)) ===
                 (input.actualUnitPrice == null ? null : input.actualUnitPrice) &&
@@ -4385,12 +4437,9 @@ export const adminRouter = router({
               .from(dieselGuidelinePrices)
               .where(eq(dieselGuidelinePrices.projectId, input.projectId))
               .orderBy(desc(dieselGuidelinePrices.effectiveFrom));
-            const activePrice = prices.find(
-              price =>
-                price.status === "active" &&
-                chinaBusinessDate(price.effectiveFrom) <= refuelDate &&
-                (!price.effectiveTo ||
-                  chinaBusinessDate(price.effectiveTo) >= refuelDate)
+            const activePrice = findEffectiveDieselGuidelinePrice(
+              prices,
+              new Date(input.refueledAt)
             );
             if (!activePrice)
               throw new TRPCError({

@@ -20,6 +20,7 @@ import {
 } from "../access";
 import { getDb } from "../db";
 import { chinaBusinessDate } from "../services/chinaBusinessTime";
+import { findEffectiveDieselGuidelinePrice } from "../services/dieselGuidelinePrice";
 import { notifyRefuelCompletedSafely as notifyRefuelCompletedSafelyImmediate } from "../services/refuelCompletionNotifier";
 import {
   lockMachineFuelLedger,
@@ -490,19 +491,15 @@ export const dieselRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "加油时间无效" });
       let appliedUnitPrice = input.actualUnitPrice ?? 0;
       if (input.supplyMethod === "project_supply") {
-        const dateText = chinaBusinessDate(refueledAt);
         const prices = await db
           .select()
           .from(dieselGuidelinePrices)
           .where(eq(dieselGuidelinePrices.projectId, input.projectId))
-          .orderBy(desc(dieselGuidelinePrices.effectiveFrom));
-        const activePrice = prices.find(
-          price =>
-            price.status === "active" &&
-            chinaBusinessDate(price.effectiveFrom) <= dateText &&
-            (!price.effectiveTo ||
-              chinaBusinessDate(price.effectiveTo) >= dateText)
-        );
+          .orderBy(
+            desc(dieselGuidelinePrices.effectiveFromAt),
+            desc(dieselGuidelinePrices.effectiveFrom)
+          );
+        const activePrice = findEffectiveDieselGuidelinePrice(prices, refueledAt);
         if (!activePrice)
           throw new TRPCError({
             code: "BAD_REQUEST",

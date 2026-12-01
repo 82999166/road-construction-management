@@ -2296,6 +2296,10 @@ export const dieselGuidelinePrices = mysqlTable(
     }).notNull(),
     effectiveFrom: date("effectiveFrom").notNull(),
     effectiveTo: date("effectiveTo"),
+    /** 精确调价时间；为空时兼容旧数据，按 effectiveFrom/effectiveTo 的北京时间自然日处理。 */
+    effectiveFromAt: datetime("effectiveFromAt"),
+    /** 排他截止时间；新记录按 [effectiveFromAt, effectiveToAt) 匹配。 */
+    effectiveToAt: datetime("effectiveToAt"),
     status: mysqlEnum("status", ["draft", "active", "disabled"])
       .default("draft")
       .notNull(),
@@ -2308,6 +2312,9 @@ export const dieselGuidelinePrices = mysqlTable(
     projectStatusDateIndex: index(
       "diesel_guideline_prices_project_status_date_index"
     ).on(table.projectId, table.status, table.effectiveFrom),
+    projectStatusTimeIndex: index(
+      "diesel_guideline_prices_project_status_time_index"
+    ).on(table.projectId, table.status, table.effectiveFromAt),
   })
 );
 

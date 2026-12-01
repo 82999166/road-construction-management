@@ -722,6 +722,13 @@
       "when": 1795732945457,
       "tag": "0102_mixed_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "5",
+      "when": 1796129433240,
+      "tag": "0103_giant_bloodstorm",
+      "breakpoints": true
     }
   ]
 }
