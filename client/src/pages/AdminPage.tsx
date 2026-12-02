@@ -3556,6 +3556,10 @@ export default function AdminPage({
           dieselTab === "prices" ||
           dieselRefuelDialogOpen) &&
         Number(financeProjectId) > 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      staleTime: 30_000,
     }
   );
   const dieselRefuelRecords = trpc.admin.diesel.listRefuelRecords.useQuery(
@@ -19418,10 +19422,7 @@ export default function AdminPage({
                     </Card>
                     <DieselPriceHistory
                       rows={dieselGuidelinePrices.data ?? []}
-                      loading={
-                        dieselGuidelinePrices.isLoading ||
-                        dieselGuidelinePrices.isFetching
-                      }
+                      loading={dieselGuidelinePrices.isLoading}
                       error={dieselGuidelinePrices.isError}
                       projectName={dieselProjectName}
                       enabled={isDiesel && dieselTab === "prices"}
@@ -23275,7 +23276,7 @@ export default function AdminPage({
                 {dieselPriceForm.id ? "维护柴油指导价" : "新增柴油指导价"}
               </DialogTitle>
               <DialogDescription>
-                项目部供油在登记时按发生日期匹配有效指导单价；加油站加油则按实际单价入账。停用价格不会影响已有领用和运输结算快照。
+                项目部供油在登记时按发生时间匹配有效指导单价；新增启用价格保存后，其开始生效时间会自动作为上一期未封口启用价格的截止时间。加油站加油按实际单价入账，停用价格不会影响已有领用和运输结算快照。
               </DialogDescription>
             </DialogHeader>
             <form
@@ -23365,7 +23366,7 @@ export default function AdminPage({
                   </Field>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="截止时间（不含该时刻，可选）">
+                  <Field label="本条截止时间（不含该时刻，可选）">
                     <Input
                       type="datetime-local"
                       min={dieselPriceForm.effectiveFromAt || undefined}
@@ -23378,6 +23379,9 @@ export default function AdminPage({
                         }))
                       }
                     />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      新增启用价格时，上一期未设置截止时间的启用价格会自动在本条开始生效时截止；本字段用于提前安排本条价格的结束时间。
+                    </p>
                   </Field>
                   <Field label="状态">
                     <Select

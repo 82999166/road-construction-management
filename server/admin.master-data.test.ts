@@ -267,7 +267,7 @@ describe("超级管理主数据约束", () => {
       ],
       [{ id: 2, name: "测试管理人员" }],
       [],
-      [{ id: 91, employeeProfileId: 10, insuranceType: "work_injury", providerName: null, policyReference: null, evidenceId: null, premiumAmount: null, coverageAmount: null, purchasedAt: new Date("2026-01-01"), expiresAt: new Date("2027-01-01"), status: "active", remarks: null, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01") }],
+        [{ id: 91, employeeProfileId: 10, insuranceType: "work_injury", providerName: null, policyReference: null, evidenceId: null, premiumAmount: null, coverageAmount: null, purchasedAt: new Date("2026-01-01"), expiresAt: new Date("2099-01-01"), status: "active", remarks: null, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01") }],
     ];
     const from = vi.fn(() => {
       const result = resultSets[selectIndex++] ?? [];

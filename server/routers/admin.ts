@@ -3620,13 +3620,16 @@ export const adminRouter = router({
         const rows = await db
           .select()
           .from(dieselGuidelinePrices)
+          .where(
+            input?.projectId
+              ? eq(dieselGuidelinePrices.projectId, input.projectId)
+              : undefined
+          )
           .orderBy(
             desc(dieselGuidelinePrices.effectiveFromAt),
             desc(dieselGuidelinePrices.effectiveFrom)
           );
-        return rows.filter(
-          row => !input?.projectId || row.projectId === input.projectId
-        );
+        return rows;
       }),
     saveGuidelinePrice: protectedProcedure
       .input(dieselGuidelinePriceInput)
@@ -3680,13 +3683,27 @@ export const adminRouter = router({
           .select()
           .from(dieselGuidelinePrices)
           .where(eq(dieselGuidelinePrices.projectId, input.projectId));
+        const autoClosePrevious =
+          !input.id && input.status === "active" && values.effectiveFromAt;
+        const previousOpenActiveRows = autoClosePrevious
+          ? existingRows.filter(row => {
+              if (row.status !== "active") return false;
+              const range = dieselGuidelinePriceRange(row);
+              return range.from < rangeFrom && !range.to;
+            })
+          : [];
         const overlaps = existingRows.some(row => {
           if (row.id === input.id || row.status === "disabled" || input.status === "disabled")
             return false;
           const existingRange = dieselGuidelinePriceRange(row);
+          const effectiveExistingTo = previousOpenActiveRows.some(
+            previous => previous.id === row.id
+          )
+            ? rangeFrom
+            : existingRange.to;
           return (
             (!rangeTo || existingRange.from < rangeTo) &&
-            (!existingRange.to || rangeFrom < existingRange.to)
+            (!effectiveExistingTo || rangeFrom < effectiveExistingTo)
           );
         });
         if (overlaps)
@@ -3694,31 +3711,46 @@ export const adminRouter = router({
             code: "CONFLICT",
             message: "同一项目的指导价生效时间区间与已有启用/草稿记录重叠，请调整时间后再保存",
           });
-        if (input.id) {
-          const [existing] = await db
-            .select({ id: dieselGuidelinePrices.id })
-            .from(dieselGuidelinePrices)
-            .where(eq(dieselGuidelinePrices.id, input.id))
-            .limit(1);
-          if (!existing)
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: "柴油指导价不存在",
-            });
-          await db
-            .update(dieselGuidelinePrices)
-            .set(values)
-            .where(eq(dieselGuidelinePrices.id, input.id));
-        } else await db.insert(dieselGuidelinePrices).values(values);
-        await db.insert(auditLogs).values({
-          userId: admin.id,
-          module: "diesel",
-          action: input.id
-            ? "update_guideline_price"
-            : "create_guideline_price",
-          targetType: "diesel_guideline_price",
-          targetId: String(input.id ?? input.projectId),
-          summary: `${input.id ? "维护" : "新增"}柴油指导价：¥${input.pricePerLiter}/L`,
+        await db.transaction(async tx => {
+          if (previousOpenActiveRows.length > 0) {
+            await Promise.all(
+              previousOpenActiveRows.map(previous =>
+                tx
+                  .update(dieselGuidelinePrices)
+                  .set({
+                    effectiveTo: new Date(`${input.effectiveFrom}T00:00:00Z`),
+                    effectiveToAt: rangeFrom,
+                  })
+                  .where(eq(dieselGuidelinePrices.id, previous.id))
+              )
+            );
+          }
+          if (input.id) {
+            const [existing] = await tx
+              .select({ id: dieselGuidelinePrices.id })
+              .from(dieselGuidelinePrices)
+              .where(eq(dieselGuidelinePrices.id, input.id))
+              .limit(1);
+            if (!existing)
+              throw new TRPCError({
+                code: "NOT_FOUND",
+                message: "柴油指导价不存在",
+              });
+            await tx
+              .update(dieselGuidelinePrices)
+              .set(values)
+              .where(eq(dieselGuidelinePrices.id, input.id));
+          } else await tx.insert(dieselGuidelinePrices).values(values);
+          await tx.insert(auditLogs).values({
+            userId: admin.id,
+            module: "diesel",
+            action: input.id
+              ? "update_guideline_price"
+              : "create_guideline_price",
+            targetType: "diesel_guideline_price",
+            targetId: String(input.id ?? input.projectId),
+            summary: `${input.id ? "维护" : "新增"}柴油指导价：¥${input.pricePerLiter}/L${previousOpenActiveRows.length > 0 ? `，自动封口 ${previousOpenActiveRows.length} 条上一期启用价格` : ""}`,
+          });
         });
         return { success: true };
       }),
