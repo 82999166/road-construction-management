@@ -1,0 +1,13 @@
+packages:
+  - .
+
+patchedDependencies:
+  wouter@3.7.1: patches/wouter@3.7.1.patch
+
+overrides:
+  tailwindcss>nanoid: 3.3.7
+  proxy-addr: 2.0.8
+  basic-ftp: 6.2.4
+  qs: 6.16.1
+  ip-address: 10.7.4
+  moment: 2.31.0
