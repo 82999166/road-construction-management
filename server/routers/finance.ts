@@ -3984,7 +3984,33 @@ export const measurementRouter = router({
 
   saveTakeoff: protectedProcedure
     .input(measurementTakeoffInput)
-    .mutation(({ ctx, input }) => saveMeasurementTakeoff(ctx, input)),
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await saveMeasurementTakeoff(ctx, input);
+      } catch (error) {
+        // 仅记录定位事务阶段所需的非敏感元数据；不记录图片内容、文件路径、手机号或完整业务快照。
+        const cause = error as {
+          code?: unknown;
+          errno?: unknown;
+          sqlState?: unknown;
+          message?: unknown;
+          cause?: { code?: unknown; errno?: unknown; sqlState?: unknown; message?: unknown };
+        };
+        const nested = cause.cause;
+        console.error("[MeasurementTakeoff] save failed", {
+          projectId: input.projectId,
+          takeoffId: input.id ?? null,
+          attachmentCount: input.attachmentEvidenceIds?.length ?? 0,
+          attachmentEvidenceIds: input.attachmentEvidenceIds ?? [],
+          errorCode: typeof cause.code === "string" ? cause.code : null,
+          errno: typeof cause.errno === "number" || typeof cause.errno === "string" ? cause.errno : typeof nested?.errno === "number" || typeof nested?.errno === "string" ? nested.errno : null,
+          sqlState: typeof cause.sqlState === "string" ? cause.sqlState : typeof nested?.sqlState === "string" ? nested.sqlState : null,
+          errorName: error instanceof Error ? error.name : typeof error,
+          errorMessage: typeof cause.message === "string" ? cause.message.slice(0, 300) : typeof nested?.message === "string" ? nested.message.slice(0, 300) : null,
+        });
+        throw error;
+      }
+    }),
 
   uploadTakeoffAttachment: protectedProcedure
     .input(takeoffAttachmentUploadInput)

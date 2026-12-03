@@ -112,6 +112,20 @@ describe("收方详情真实caller / SQLite谓词 / 真实保护helpers", () => 
     const detail = await caller().getTakeoffDetail({ projectId: 10, id: a.takeoffId }); expect(detail.record.version).toBe(a.version); expect(detail.submittedByName).toBe("真实录入姓名"); expect(detail.evidences).toHaveLength(1);
     expect(state.notify).not.toHaveBeenCalled();
   });
+  it("已有收方草稿一次追加多张JPEG/PNG，保存后全部原子绑定且重试不重复", async () => {
+    oldRecord();
+    const first = await caller().getTakeoffDetail({ projectId: 10, id: 50 });
+    const firstUpload = await caller().uploadTakeoffAttachment({ ...uploadInput, takeoffId: 50, mimeType: "image/png" });
+    const secondUpload = await caller().uploadTakeoffAttachment({ ...uploadInput, takeoffId: 50, fileName: "现场-2.jpg", mimeType: "image/jpeg", base64Data: jpeg.toString("base64") });
+    const input = { ...baseInput, id: 50, expectedVersion: first.record.version, attachmentEvidenceIds: [firstUpload.evidenceId, secondUpload.evidenceId] };
+    const saved = await caller().saveTakeoff(input);
+    expect(saved.takeoffId).toBe(50);
+    expect(db.rows(s.measurementTakeoffEvidences).map(item => item.evidenceId)).toEqual([firstUpload.evidenceId, secondUpload.evidenceId]);
+    expect(db.rows(s.evidenceRecords).filter(item => [firstUpload.evidenceId, secondUpload.evidenceId].includes(item.id)).map(item => item.sourceId)).toEqual(["takeoff-50", "takeoff-50"]);
+    const retry = await caller().saveTakeoff({ ...input, expectedVersion: saved.version, attachmentEvidenceIds: [] });
+    expect(retry.takeoffId).toBe(50);
+    expect(db.rows(s.measurementTakeoffEvidences)).toHaveLength(2);
+  });
   it("省略新字段保留、显式空串空数组清空，附件空数组只新增语义且不删原图/旧号", async () => {
     oldRecord({ workDescription: "原详细", measurementBasis: "原依据", measurementRows: [row] }); evidence(); db.seed(s.measurementTakeoffEvidences, { takeoffId: 50, evidenceId: 20, linkedBy: 7 });
     const old = await caller().getTakeoffDetail({ projectId: 10, id: 50 });
