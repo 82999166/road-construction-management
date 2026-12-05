@@ -1,13 +1,25 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { preloadTakeoffPhoto, takeoffPhotoObjectUrl } from "@/lib/measurementTakeoffPrint";
 import type { TakeoffEvidence } from "@/lib/takeoffEditorModel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export const TAKEOFF_DIALOG_LAYOUT = "flex h-[min(90dvh,900px)] flex-col overflow-hidden sm:max-w-5xl xl:max-w-5xl data-[state=open]:animate-none data-[state=closed]:animate-none";
-export function TakeoffPhotoGallery({ photos }: { photos: Pick<TakeoffEvidence, "evidenceId" | "url" | "fileName" | "description">[] }) {
+export function TakeoffPhotoGallery({ photos, cacheNamespace }: { photos: Pick<TakeoffEvidence, "evidenceId" | "url" | "fileName" | "description" | "mimeType">[]; cacheNamespace?: string }) {
   const [active, setActive] = useState<(typeof photos)[number] | null>(null);
   const [failed, setFailed] = useState(false);
-  return <><div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">{photos.map(photo => <button key={photo.evidenceId} type="button" className="min-w-0 rounded-lg border bg-background p-2 text-left" aria-label={`站内查看：${photo.fileName}`} onClick={() => { setFailed(false); setActive(photo); }}><img className="h-24 w-full object-contain" src={photo.url} alt={photo.fileName} /><span className="mt-1 block break-all text-xs">{photo.fileName}</span>{photo.description ? <span className="block whitespace-pre-wrap break-all text-xs text-muted-foreground">{photo.description}</span> : null}</button>)}</div>
-    <Dialog open={Boolean(active)} onOpenChange={open => { if (!open) setActive(null); }}><DialogContent className={`${TAKEOFF_DIALOG_LAYOUT} bg-background`}><DialogHeader><DialogTitle className="break-all pr-6 text-sm">{active?.fileName} · 站内查看</DialogTitle></DialogHeader><div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">{failed ? <p className="text-sm">图片暂时无法加载，请重新读取详情后重试。</p> : active ? <img src={active.url} alt={active.fileName} className="max-h-full max-w-full object-contain" onError={() => setFailed(true)} /> : null}</div><Button variant="outline" onClick={() => setActive(null)}>关闭预览</Button></DialogContent></Dialog>
+  const [sources, setSources] = useState<Record<number, string>>({});
+  useEffect(() => {
+    if (!cacheNamespace) return;
+    let live = true;
+    void Promise.all(photos.map(async photo => {
+      try { await preloadTakeoffPhoto(photo, cacheNamespace); const url = await takeoffPhotoObjectUrl(photo, cacheNamespace); if (live) setSources(previous => ({ ...previous, [photo.evidenceId]: url })); }
+      catch { /* 失败时保留明确占位；打印仍会整体拒绝，不输出缺图。 */ }
+    }));
+    return () => { live = false; };
+  }, [cacheNamespace, photos]);
+  const source = (photo: (typeof photos)[number]) => cacheNamespace ? (sources[photo.evidenceId] ?? photo.url) : photo.url;
+  return <><div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">{photos.map(photo => <button key={photo.evidenceId} type="button" className="min-w-0 rounded-lg border bg-background p-2 text-left" aria-label={`站内查看：${photo.fileName}`} onClick={() => { setFailed(false); setActive(photo); }}><div className="flex h-24 items-center justify-center">{source(photo) ? <img className="h-full w-full object-contain" src={source(photo)} alt={photo.fileName} /> : <span className="text-xs text-muted-foreground">正在读取图片…</span>}</div><span className="mt-1 block break-all text-xs">{photo.fileName}</span>{photo.description ? <span className="block whitespace-pre-wrap break-all text-xs text-muted-foreground">{photo.description}</span> : null}</button>)}</div>
+    <Dialog open={Boolean(active)} onOpenChange={open => { if (!open) setActive(null); }}><DialogContent className={`${TAKEOFF_DIALOG_LAYOUT} bg-background`}><DialogHeader><DialogTitle className="break-all pr-6 text-sm">{active?.fileName} · 站内查看</DialogTitle></DialogHeader><div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">{failed ? <p className="text-sm">图片暂时无法加载，请重新读取详情后重试。</p> : active && source(active) ? <img src={source(active)} alt={active.fileName} className="max-h-full max-w-full object-contain" onError={() => setFailed(true)} /> : active ? <p className="text-sm">正在读取图片…</p> : null}</div><Button variant="outline" onClick={() => setActive(null)}>关闭预览</Button></DialogContent></Dialog>
   </>;
 }
 export const MAX_TAKEOFF_PHOTO_BYTES = 8 * 1024 * 1024;

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { TakeoffSection } from "@/components/TakeoffFields";
 import { TAKEOFF_DIALOG_LAYOUT, TakeoffPhotoGallery } from "@/components/TakeoffPhotos";
 import { formatChinaDateTime, toDeviceDateInput } from "@/lib/businessTime";
-import { printTakeoffDetail } from "@/lib/measurementTakeoffPrint";
+import { clearTakeoffPhotoCache, printTakeoffDetail } from "@/lib/measurementTakeoffPrint";
 import type { TakeoffDetail } from "@/lib/takeoffEditorModel";
 import { trpc } from "@/lib/trpc";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
@@ -52,15 +52,15 @@ export function TakeoffDetailDialog({ projectId, id, sessionIdentity, onClose, a
     if (autoPrint) { setReading(false); void print(); } else void readDetail();
     return () => { generation.current++; };
   }, [projectId, id, sessionIdentity, autoPrint]);
-  function close() { generation.current++; onClose(); }
+  function close() { generation.current++; if (detail) clearTakeoffPhotoCache(`takeoff:${detail.record.projectId}:${detail.record.id}:${detail.record.version}`); onClose(); }
   return <Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className={TAKEOFF_DIALOG_LAYOUT}><DialogHeader><DialogTitle>{autoPrint ? "项目部工程量收方 A4 打印" : "项目部工程量收方详情"}</DialogTitle></DialogHeader>
     <div className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
       {reading || !visible ? <p role="status">正在重新读取收方资料…</p> : detail ? <>
         <TakeoffSection title="基本信息"><dl className="grid grid-cols-2 gap-3 text-sm">{[["项目", detail.project.name], ["正式单号", detail.record.takeoffNo], ["收方日期", toDeviceDateInput(detail.record.takeoffDate)], ["状态", status[detail.record.status] ?? "待处理"], ["工程项目", detail.record.workItem], ["里程 / 作业位置", detail.record.workLocation], ["工程量", `${formatQuantity(detail.record.quantity)} ${detail.record.unit}`], ["业主单价", `¥${detail.record.unitPrice}`], ["申报金额（服务端）", `¥${detail.record.declaredAmount}`], ["录入人", detail.submittedByName ?? "未填写"], ["复核人", detail.reviewedByName ?? "未复核"]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-all">{value}</dd></div>)}</dl></TakeoffSection>
         <TakeoffSection title="工程说明"><h4 className="text-xs text-muted-foreground">详细项目说明</h4><p className="whitespace-pre-wrap break-all text-sm">{text(detail.record.workDescription)}</p><h4 className="text-xs text-muted-foreground">计量依据</h4><p className="whitespace-pre-wrap break-all text-sm">{text(detail.record.measurementBasis)}</p></TakeoffSection>
         <TakeoffSection title="测量明细">{detail.record.measurementRows === null ? <p className="text-sm">历史未填写</p> : !detail.record.measurementRows.length ? <p className="text-sm">未填写</p> : detail.record.measurementRows.map((row, i) => <div key={i} className="space-y-2 rounded-lg border bg-background p-3 text-sm"><p className="whitespace-pre-wrap break-all font-semibold">{i + 1}. {row.item || "未填分项"} · {row.location || "未填位置"}</p><div className="grid grid-cols-2 gap-2">{[["长", row.length], ["宽", row.width], ["高 / 厚", row.height], ["次数 / 数量", row.count]].map(([label, value]) => <p key={label} className="break-all">{label}：{value ?? "—"}</p>)}<p className="col-span-2 break-all">明细工程量：{formatQuantity(row.quantity)} {detail.record.unit}</p></div><p className="whitespace-pre-wrap break-all">计算说明：{row.calculation || "—"}</p><p className="whitespace-pre-wrap break-all">备注：{row.remarks || "—"}</p></div>)}</TakeoffSection>
-        <TakeoffSection title="现场图片">{detail.evidences.length ? <TakeoffPhotoGallery photos={detail.evidences} /> : <p className="text-sm">未关联现场图片</p>}<p className="text-xs text-muted-foreground">当前授权范围内站内查看，不提供下载；打印会并行读取全部关联图片，并逐张完成原图完整性校验后才生成 A4，不输出缺图。</p>{detail.evidences.map(photo => photo.capturedAt ? <p key={photo.evidenceId} className="break-all text-xs">{photo.fileName} · 归档时刻：{formatChinaDateTime(photo.capturedAt)}</p> : null)}</TakeoffSection>
-      </> : autoPrint ? <p className="text-sm">每次打印重新读取完整资料，全部图片加载后进入 A4 打印。</p> : null}
+        <TakeoffSection title="现场图片">{detail.evidences.length ? <TakeoffPhotoGallery photos={detail.evidences} cacheNamespace={`takeoff:${detail.record.projectId}:${detail.record.id}:${detail.record.version}`} /> : <p className="text-sm">未关联现场图片</p>}<p className="text-xs text-muted-foreground">当前授权范围内站内查看，不提供下载；首次读取后会在本次收方会话复用已校验的 Blob，打印仍会等待全部原图完整校验，不输出缺图。</p>{detail.evidences.map(photo => photo.capturedAt ? <p key={photo.evidenceId} className="break-all text-xs">{photo.fileName} · 归档时刻：{formatChinaDateTime(photo.capturedAt)}</p> : null)}</TakeoffSection>
+      </> : autoPrint ? <p className="text-sm">正在预加载并校验全部现场原图；完成后进入 A4 打印，不输出缺图。</p> : null}
       {error && visible ? <p role="alert" className="whitespace-pre-wrap break-all rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
     </div><DialogFooter className="shrink-0 border-t pt-3"><Button variant="outline" onClick={close}>关闭</Button>{!autoPrint ? <Button variant="outline" disabled={reading || printing} onClick={() => void readDetail()}>重新读取详情</Button> : null}<Button disabled={printing || reading || !visible} onClick={() => void print()}>{printing ? "正在准备打印…" : "A4 打印"}</Button></DialogFooter>
   </DialogContent></Dialog>;

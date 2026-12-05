@@ -54,6 +54,7 @@ beforeEach(() => {
   };
   vi.stubGlobal("document", { createElement: vi.fn(() => frame), body: { appendChild: vi.fn() } });
   vi.stubGlobal("window", { setTimeout, location: { origin: "https://road.example" } });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200, headers: { "content-type": "image/png" } })));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -227,6 +228,7 @@ describe("收方异步打印复用真实a4Print严格解码", () => {
     const pending = printTakeoffDetail(detail());
     expect(pending).toBeInstanceOf(Promise);
     expect(win.print).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(0);
     const html = doc.write.mock.calls[0][0];
     expect(html).toContain("@page { size:A4 portrait; margin:12mm; }");
     expect(html).not.toContain("<script>");
@@ -263,6 +265,7 @@ describe("收方异步打印复用真实a4Print严格解码", () => {
   it("等待图像期间切换或关闭取消，迟到decode不复活打印", async () => {
     let current = true; const slow = deferred(); doc.images = [decodedPhoto(vi.fn(() => slow.promise))];
     const pending = printTakeoffDetail(detail(), () => current);
+    await vi.advanceTimersByTimeAsync(0);
     const rejected = expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
     current = false; await vi.advanceTimersByTimeAsync(100); await rejected;
     slow.resolve(); await vi.advanceTimersByTimeAsync(200);

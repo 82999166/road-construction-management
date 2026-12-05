@@ -1,5 +1,54 @@
 import { escapePrintHtml, openA4PrintDocument } from "./a4Print";
 
+type CachedPhoto = { promise: Promise<Blob>; blobUrl?: string };
+const photoCache = new Map<string, CachedPhoto>();
+const photoKey = (photo: { evidenceId: number }, namespace: string) => `${namespace}:${photo.evidenceId}`;
+
+function expectedMime(mimeType: string) {
+  return mimeType === "image/jpeg" || mimeType === "image/png" ? mimeType : null;
+}
+
+/** 详情预览、A4 打印和重复打印共享一次受控图片下载；namespace 含收方版本，避免复用旧图。 */
+export function preloadTakeoffPhoto(photo: { evidenceId: number; url: string; mimeType: string }, namespace: string) {
+  const mime = expectedMime(photo.mimeType);
+  if (!mime || typeof photo.url !== "string" || !photo.url) return Promise.reject(new Error("现场图片格式或地址无效"));
+  const key = photoKey(photo, namespace);
+  const existing = photoCache.get(key);
+  if (existing) return existing.promise;
+  const promise = (async () => {
+    const response = await fetch(photo.url, { credentials: "include", cache: "force-cache" });
+    if (!response.ok) throw new Error(`现场照片读取失败（HTTP ${response.status}）`);
+    const contentType = (response.headers.get("content-type") ?? "").split(";", 1)[0].toLowerCase();
+    if (contentType && contentType !== mime) throw new Error("现场照片类型校验失败");
+    const blob = await response.blob();
+    if (!blob.size || (blob.type && blob.type !== mime)) throw new Error("现场照片为空或类型校验失败");
+    return blob;
+  })();
+  photoCache.set(key, { promise });
+  promise.catch(() => { if (photoCache.get(key)?.promise === promise) photoCache.delete(key); });
+  return promise;
+}
+
+export async function takeoffPhotoObjectUrl(photo: { evidenceId: number; url: string; mimeType: string }, namespace: string) {
+  const key = photoKey(photo, namespace);
+  const entry = photoCache.get(key);
+  const blob = await (entry?.promise ?? preloadTakeoffPhoto(photo, namespace));
+  const current = photoCache.get(key);
+  if (current?.blobUrl) return current.blobUrl;
+  const blobUrl = URL.createObjectURL(blob);
+  if (current) current.blobUrl = blobUrl;
+  return blobUrl;
+}
+
+/** 收方切换/关闭时释放 Blob URL，避免长期占用浏览器内存。 */
+export function clearTakeoffPhotoCache(namespace: string) {
+  for (const [key, value] of Array.from(photoCache.entries())) {
+    if (!key.startsWith(`${namespace}:`)) continue;
+    if (value.blobUrl) URL.revokeObjectURL(value.blobUrl);
+    photoCache.delete(key);
+  }
+}
+
 /** 与 getTakeoffDetail / getTakeoffPrint 的纯业务载荷兼容，不依赖后端运行时代码。 */
 export type TakeoffMeasurementRow = {
   item: string;
@@ -118,7 +167,7 @@ function statusText(status: string | null): string {
 }
 
 /** 仅使用当前受鉴权详情 / 打印载荷中的预览 URL；客户端不能验证签名的授权效力。 */
-function safePhotoUrl(photo: TakeoffDetail["evidences"][number], index: number): string {
+function safePhotoUrl(photo: TakeoffDetail["evidences"][number], index: number, allowBlob = false): string {
   const fail = () => new Error(`第${index + 1}张归档照片预览地址或格式无效，未生成缺图打印，请重新获取详情后重试`);
   if (photo.mimeType !== "image/jpeg" && photo.mimeType !== "image/png") throw fail();
   if (typeof photo.url !== "string" || !photo.url || /[\u0000-\u0020\u007f]/.test(photo.url)) throw fail();
@@ -136,6 +185,7 @@ function safePhotoUrl(photo: TakeoffDetail["evidences"][number], index: number):
   }
   let parsed: URL;
   try { parsed = new URL(url); } catch { throw fail(); }
+  if (allowBlob && parsed.protocol === "blob:") return url;
   if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password) throw fail();
   // 使用原值并在 HTML 属性边界统一 escape，不能把地址拼成业务 HTML。
   return url;
@@ -153,7 +203,7 @@ function measurementRowsHtml(detail: TakeoffDetail): string {
     </colgroup><thead><tr>${["序号", "测量项目", "部位 / 里程", "原始长", "原始宽", "原始高", "数量 / 次数", `工程量（${unitText(detail.record.unit)}）`, "计算式（原文）", "备注"].map(label => `<th scope="col">${escapePrintHtml(label)}</th>`).join("")}</tr></thead><tbody>${rows.map((row, index) => `<tr data-measurement-row="${index + 1}">${[index + 1, row.item, row.location, row.length, row.width, row.height, row.count, row.quantity, row.calculation, row.remarks].map(value => `<td>${value == null ? "—" : text(value, "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
-function evidenceHtml(detail: TakeoffDetail): string {
+function evidenceHtml(detail: TakeoffDetail, allowBlob = false): string {
   if (!Array.isArray(detail.evidences)) {
     throw new Error("归档照片清单缺失，未生成缺图打印，请重新获取详情后重试");
   }
@@ -162,7 +212,7 @@ function evidenceHtml(detail: TakeoffDetail): string {
   // 不截取照片；每两张新建一组。超长说明自然续页，下一组仍从新页开始。
   for (let index = 0; index < detail.evidences.length; index += 1) {
     const photo = detail.evidences[index];
-    const url = safePhotoUrl(photo, index);
+    const url = safePhotoUrl(photo, index, allowBlob);
     if (index % 2 === 0) {
       html += `<section class="takeoff-evidence-page" data-attachment-group="${Math.floor(index / 2) + 1}"><h2>现场照片附件 · 第${Math.floor(index / 2) + 1}组</h2><p class="takeoff-note">项目：${text(detail.project.name)}\n正式单号：${text(detail.record.takeoffNo)}\n状态：${escapePrintHtml(statusText(detail.record.status))}</p>`;
     }
@@ -173,7 +223,7 @@ function evidenceHtml(detail: TakeoffDetail): string {
 }
 
 /** 返回供 openA4PrintDocument 使用的安全 bodyHtml（包含本模块局部样式）。 */
-export function buildTakeoffPrintHtml(detail: TakeoffDetail): string {
+export function buildTakeoffPrintHtml(detail: TakeoffDetail, allowBlob = false): string {
   const record = detail.record;
   const metadata = [
     ["项目", detail.project.name, "正式单号（统一编号）", record.takeoffNo],
@@ -195,7 +245,7 @@ export function buildTakeoffPrintHtml(detail: TakeoffDetail): string {
     <h2>申报工程量与金额核对</h2><table class="takeoff-totals" aria-label="服务端记录的工程量与申报金额"><thead><tr><th scope="col">本单工程量</th><th scope="col">单位</th><th scope="col">业主单价（元 / 单位）</th><th scope="col">服务端申报金额（元）</th></tr></thead><tbody><tr><td>${text(record.quantity)}</td><td>${escapePrintHtml(unitText(record.unit))}</td><td>${text(record.unitPrice)}</td><td>${text(record.declaredAmount)}</td></tr></tbody></table>
     <p class="takeoff-note">工程量、业主单价和申报金额均取服务端本单记录；本打印不重新计算金额，不将明细合计或照片替代审核、结算依据。</p>
     <h2>现场签认（手写空白栏）</h2><table class="takeoff-signatures" aria-label="待现场手写签名及日期"><tbody>${["测量人", "复核人", "项目负责人", "监理或业主代表"].map(role => `<tr><th scope="row" style="width:22%">${role}</th><td>签字：________________________</td><td style="width:34%">日期：______年____月____日</td></tr>`).join("")}</tbody></table>
-    <p class="takeoff-note">本表为项目部业务记录表，不声称国家统一法定表式；特定业主的表式与签认要求以合同约定为准。照片在独立附件页完整列示，图内水印保留原样。</p></section>${evidenceHtml(detail)}</main>`;
+    <p class="takeoff-note">本表为项目部业务记录表，不声称国家统一法定表式；特定业主的表式与签认要求以合同约定为准。照片在独立附件页完整列示，图内水印保留原样。</p></section>${evidenceHtml(detail, allowBlob)}</main>`;
 }
 
 /** 失败原样抛给 UI 显示并重试；始终等待全部图片解码，不静默缺图。 */
@@ -206,9 +256,17 @@ export async function printTakeoffDetail(
   if (isCurrent && !isCurrent()) {
     throw Object.assign(new Error("项目或详情已变化，收方打印已取消，请重新生成"), { code: "CANCELLED" });
   }
+  const namespace = `takeoff:${detail.record.projectId}:${detail.record.id}:${detail.record.version}`;
+  const preparedPhotos = detail.evidences.length ? await Promise.all(detail.evidences.map((photo, index) => {
+    safePhotoUrl(photo, index);
+    return takeoffPhotoObjectUrl(photo, namespace).then(url => ({ ...photo, url })).catch(() => {
+      throw new Error(`第${index + 1}张归档照片加载失败或完整性校验未通过，未生成缺图打印，请重新点击打印重试`);
+    });
+  })) : [];
+  if (isCurrent && !isCurrent()) throw Object.assign(new Error("项目或详情已变化，收方打印已取消，请重新生成"), { code: "CANCELLED" });
   await openA4PrintDocument({
     title: TITLE,
-    bodyHtml: buildTakeoffPrintHtml(detail),
+    bodyHtml: buildTakeoffPrintHtml({ ...detail, evidences: preparedPhotos }, true),
     orientation: "portrait",
     marginMm: 12,
     waitForImages: true,

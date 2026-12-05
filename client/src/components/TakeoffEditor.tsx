@@ -130,7 +130,7 @@ export function TakeoffEditor({ projectId, projectName, id, mobile = false, sess
           <TakeoffFields draft={draft} onChange={setDraft} projectName={projectName} claims={claims} disabled={Boolean(busy)} />
           <TakeoffSection title="现场图片">
             <p className="text-xs leading-5 text-muted-foreground">JPEG / PNG，单张不超过 8MB，每次保存最多新增 20 张。全部已有照片保留，不提供删除或下载。相册时间仅为本次归档记录时刻。</p>
-            {detail?.evidences.length ? <TakeoffPhotoGallery photos={detail.evidences} /> : null}
+            {detail?.evidences.length ? <TakeoffPhotoGallery photos={detail.evidences} cacheNamespace={`takeoff:${detail.record.projectId}:${detail.record.id}:${detail.record.version}`} /> : null}
             {uploaded.length ? <><p className="text-xs">本次新上传 {uploaded.length} 张，保存时仅发送这些新增附件 ID</p><TakeoffPhotoGallery photos={uploaded.map(photo => ({ ...photo, url: photo.previewUrl, description: null }))} /></> : null}
             <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => photoAlbum.current?.click()}>选择相册照片</Button><Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => photoCamera.current?.click()}>现场拍照</Button></div>
             <input ref={photoAlbum} aria-label="相册照片文件" className="hidden" type="file" accept="image/jpeg,image/png" multiple onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void choosePhotos(files); }} />

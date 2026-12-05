@@ -13,7 +13,7 @@ vi.mock("@/components/ui/dialog", () => ({
 vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ measurement: { getTakeoffDetail: { fetch: mocks.fetch }, getTakeoffPrint: { fetch: mocks.printFetch } } }), measurement: { uploadTakeoffAttachment: { useMutation: () => ({ mutateAsync: mocks.upload }) }, captureConfig: { useQuery: () => mocks.config } } } }));
 vi.mock("@/contexts/MobileFormProtectionContext", () => ({ useMobileFormProtection: (value: any) => { mocks.protection = value; return { requestClose: (close: () => void) => { mocks.requestClose(); close(); } }; } }));
 vi.mock("@/components/TakeoffPhotos", async importOriginal => ({ ...(await importOriginal<any>()), readTakeoffPhoto: mocks.readPhoto, takeoffCoordinates: mocks.coordinates }));
-vi.mock("@/lib/measurementTakeoffPrint", () => ({ printTakeoffDetail: mocks.print }));
+vi.mock("@/lib/measurementTakeoffPrint", () => ({ printTakeoffDetail: mocks.print, preloadTakeoffPhoto: vi.fn().mockResolvedValue(new Blob(["photo"], { type: "image/png" })), takeoffPhotoObjectUrl: vi.fn().mockResolvedValue("blob:cached-photo") }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 import { TakeoffEditor } from "./TakeoffEditor";
 import { TakeoffDetailDialog } from "./TakeoffDetailDialog";
@@ -82,7 +82,7 @@ describe("挂载共享收方编辑器", () => {
     await act(async () => field("takeoff-description").props.onChange({ target: { value: "改过内容" } })); await act(async () => button("保存收方草稿").props.onClick()); expect(save.mock.calls[1][0].documentRequestKey).not.toBe(save.mock.calls[0][0].documentRequestKey);
   });
   it("原有23张图片完整保留仍可新增，保存只新增IDs", async () => {
-    mocks.fetch.mockResolvedValue(detail("draft", 23)); await mount({ id: 12 }); expect(view!.root.findAllByType("img")).toHaveLength(23);
+    mocks.fetch.mockResolvedValue(detail("draft", 23)); await mount({ id: 12 }); await tick(); await tick(); expect(view!.root.findAllByType("img")).toHaveLength(23);
     await act(async () => choose([{ name: "new.png" }])); await tick(); await act(async () => button("保存收方草稿").props.onClick());
     expect(save.mock.calls[0][0].attachmentEvidenceIds).toEqual([80]); expect(save.mock.calls[0][0]).not.toHaveProperty("deleteEvidenceIds");
   });
