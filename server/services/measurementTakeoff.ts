@@ -271,19 +271,37 @@ export function registerTakeoffAttachmentPreview(app: Express) {
       assertLocalManagerTerminalAccess(ctx);
       if (actor.loginMethod === "local_manager" && actor.localPasswordChangeRequired) fail("FORBIDDEN", "请先修改初始密码");
       const db = await requireDb();
-      const bytes = await db.transaction(async tx => {
+      // 只在锁内读取并固定本次下载的证据元数据；不能把慢速 OSS 下载放在
+      // project/evidence 行锁事务内，否则同一收方的多张照片会被人为串行化。
+      const beforeDownload = await db.transaction(async tx => {
         const detail = await lockedDetail(ctx, tx, { projectId: item.projectId, id: item.takeoffId }, item.action);
         const evidence = detail.rows.find(row => row.id === item.evidenceId);
         if (!evidence) fail("FORBIDDEN", "图片关联已变化，请重新打开详情");
-        const bytes = await readTakeoffStorage(evidence.fileKey);
-        assertEvidenceImageSignature(bytes, evidence.mimeType as "image/jpeg" | "image/png");
-        if (!bytes.length || bytes.length > MAX_BYTES || evidence.contentBytes !== null && bytes.length !== evidence.contentBytes || evidence.contentSha256 !== null && createHash("sha256").update(bytes).digest("hex") !== evidence.contentSha256) throw new Error("photo integrity failed");
+        return {
+          fileKey: evidence.fileKey,
+          mimeType: evidence.mimeType!,
+          contentBytes: evidence.contentBytes,
+          contentSha256: evidence.contentSha256,
+        };
+      });
+
+      // 不持有数据库锁读取 OSS；同一收方的多张图片现在可以真正并行。
+      const bytes = await readTakeoffStorage(beforeDownload.fileKey);
+      assertEvidenceImageSignature(bytes, beforeDownload.mimeType as "image/jpeg" | "image/png");
+      if (!bytes.length || bytes.length > MAX_BYTES || beforeDownload.contentBytes !== null && bytes.length !== beforeDownload.contentBytes || beforeDownload.contentSha256 !== null && createHash("sha256").update(bytes).digest("hex") !== beforeDownload.contentSha256) throw new Error("photo integrity failed");
+
+      // 下载期间允许业务继续变化，但发送前必须重新锁定并核对所有关键元数据，
+      // 不能把已替换、已失效或跨业务引用的图片返回给浏览器。
+      const verified = await db.transaction(async tx => {
+        const detail = await lockedDetail(ctx, tx, { projectId: item.projectId, id: item.takeoffId }, item.action);
+        const evidence = detail.rows.find(row => row.id === item.evidenceId);
+        if (!evidence || evidence.fileKey !== beforeDownload.fileKey || evidence.mimeType !== beforeDownload.mimeType || evidence.contentBytes !== beforeDownload.contentBytes || evidence.contentSha256 !== beforeDownload.contentSha256) fail("CONFLICT", "图片在读取期间发生变化，请重新点击打印");
         // 远端读取可能耗时，真正发送前再次重核当前模块/项目权限。
         await assertTakeoffAccess(ctx, tx, item.projectId, item.action);
         return { bytes, mimeType: evidence.mimeType! };
       });
       if (item.expires <= Date.now()) { res.status(410).send("图片预览已过期，请重新打开"); return; }
-      res.set("Content-Type", bytes.mimeType); res.set("X-Content-Type-Options", "nosniff"); res.set("Content-Disposition", "inline"); res.set("Content-Security-Policy", "sandbox"); res.send(bytes.bytes);
+      res.set("Content-Type", verified.mimeType); res.set("X-Content-Type-Options", "nosniff"); res.set("Content-Disposition", "inline"); res.set("Content-Security-Policy", "sandbox"); res.send(verified.bytes);
     } catch (error) { res.status(error instanceof TRPCError && ["FORBIDDEN", "UNAUTHORIZED"].includes(error.code) ? 403 : 404).send("图片不可预览，请重新授权或在原收方业务核验"); }
   });
 }

@@ -332,6 +332,17 @@ describe("补充真实条件写与历史保留边界", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(png); controller.enqueue(new Uint8Array(8 * 1024 * 1024)); controller.close(); } }))));
     try { const result = await preview(detail.evidences[0].url); expect(result.status).toBe(404); expect(Buffer.isBuffer(result.body)).toBe(false); } finally { state.root = savedRoot; }
   });
+  it("同一收方多张远端图片在慢速读取时并行启动，不持有项目锁串行等待", async () => {
+    oldRecord(); evidence(20); evidence(21, { fileName: "旧照片21.png" });
+    const detail = await caller().getTakeoffDetail({ projectId: 10, id: 50 }); const savedRoot = state.root; state.root = "";
+    let active = 0; let peak = 0; let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async () => { active += 1; peak = Math.max(peak, active); await gate; active -= 1; return new Response(png, { status: 200, headers: { "content-length": String(png.length) } }); }));
+    try {
+      const first = preview(detail.evidences[0].url); const second = preview(detail.evidences[1].url);
+      for (let attempt = 0; attempt < 20 && peak < 2; attempt++) await new Promise(resolve => setTimeout(resolve, 0));
+      expect(peak).toBe(2); release(); expect((await first).status).toBe(200); expect((await second).status).toBe(200);
+    } finally { release(); state.root = savedRoot; }
+  });
   it("版本hash覆盖展示caption/时间/MIME与图片字节长度变化", async () => {
     oldRecord(); evidence(); const record = db.rows(s.measurementTakeoffRecords)[0], image = db.rows(s.evidenceRecords)[0], original = takeoffVersion(record, 0, [image]);
     for (const patch of [{ watermarkJson: JSON.stringify({ description: "caption已改" }) }, { capturedAt: new Date(fixed.getTime() + 1) }, { mimeType: "image/jpeg" }, { contentBytes: png.length + 1 }]) expect(takeoffVersion(record, 0, [{ ...image, ...patch }])).not.toBe(original);
