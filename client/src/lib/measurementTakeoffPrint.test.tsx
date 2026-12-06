@@ -146,26 +146,26 @@ describe("收方独立A4完整输出", () => {
     expect(html).toContain(".takeoff-print section, .takeoff-print figure, .takeoff-print figcaption, .takeoff-print .takeoff-prose { break-inside: auto");
     expect(html).not.toMatch(/(?:section|figure|figcaption)\s*\{[^}]*break-inside:\s*avoid/);
   });
-  it("全部照片依载荷原序每组最多两张，文件名、日期及很长说明完整", () => {
+  it("全部照片依载荷原序每组最多四张（2×2），文件名、日期及很长说明完整", () => {
     const data = detail(); data.evidences = [photo(9), photo(2), photo(7), photo(1), photo(20)];
     data.evidences[2].description = "照片图注\n".repeat(1200) + "图注末尾-END";
     data.evidences[2].fileName = "超长原始文件名".repeat(60) + "文件名末尾.png";
     const html = buildTakeoffPrintHtml(data);
     expect(html.match(/<img /g)).toHaveLength(5);
-    expect(html.match(/data-attachment-group=/g)).toHaveLength(3);
+    expect(html.match(/data-attachment-group=/g)).toHaveLength(2);
     const groups = html.split('<section class="takeoff-evidence-page"').filter(part => part.includes("data-attachment-group="));
-    expect(groups.map(group => (group.match(/<img /g) ?? []).length)).toEqual([2, 2, 1]);
+    expect(groups.map(group => (group.match(/<img /g) ?? []).length)).toEqual([4, 1]);
     const ids = Array.from(html.matchAll(/data-photo-id="(\d+)"/g)).map(match => Number(match[1]));
     expect(ids).toEqual([9, 2, 7, 1, 20]);
     expect(html).toContain(data.evidences[2].description); expect(html).toContain(data.evidences[2].fileName);
-    expect(html).toContain("照片 5 / 5"); expect(html).toContain("object-fit: contain"); expect(html).toContain("height: 95mm");
+    expect(html).toContain("照片 5 / 5"); expect(html).toContain("grid-template-columns: repeat(2"); expect(html).toContain("object-fit: contain"); expect(html).toContain("height: 52mm");
     expect(html).toContain("break-before: page"); expect(html).toContain("图内水印保留原样");
   });
   it("不限制历史真实照片总数或静默漏图，新上传上限并非历史照片截断线", () => {
     const data = detail(); data.evidences = Array.from({ length: 23 }, (_, index) => photo(index + 1));
     const html = buildTakeoffPrintHtml(data);
     expect(html.match(/<img /g)).toHaveLength(23);
-    expect(html.match(/data-attachment-group=/g)).toHaveLength(12);
+    expect(html.match(/data-attachment-group=/g)).toHaveLength(6);
     expect(html).toContain("照片 23 / 23");
   });
   it("业务文本和src属性严格转义，不展开key、OCR、电话、银行或电子签名属性", () => {

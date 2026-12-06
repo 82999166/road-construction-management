@@ -2734,6 +2734,8 @@ export default function AdminPage({
     useState(false);
   const [measurementTakeoffEditor, setMeasurementTakeoffEditor] = useState<{ projectId: number; id?: number } | null>(null);
   const [measurementTakeoffDetail, setMeasurementTakeoffDetail] = useState<{ projectId: number; id: number; autoPrint?: boolean } | null>(null);
+  const [measurementTakeoffVoid, setMeasurementTakeoffVoid] = useState<{ id: number; takeoffNo: string } | null>(null);
+  const [measurementTakeoffVoidReason, setMeasurementTakeoffVoidReason] = useState("");
   const [financeProjectId, setFinanceProjectId] = useState(() => onsiteFocus ? String(onsiteFocus.projectId) : "");
   const financeUtils = trpc.useUtils();
   const [financePaymentTarget, setFinancePaymentTarget] = useState<{
@@ -4813,7 +4815,7 @@ export default function AdminPage({
   });
   const saveMeasurementTakeoff = trpc.measurement.saveTakeoff.useMutation();
   const transitionMeasurementTakeoff = trpc.measurement.transitionTakeoff.useMutation({
-    onSuccess: async () => { toast.success("项目部收方状态已更新"); await refreshSubcontractWorkspace(); },
+    onSuccess: async () => { toast.success("项目部收方状态已更新"); setMeasurementTakeoffVoid(null); setMeasurementTakeoffVoidReason(""); await refreshSubcontractWorkspace(); },
     onError: error => toast.error(getUserFacingErrorMessage(error)),
   });
   const transitionSubcontractPackage =
@@ -13384,6 +13386,12 @@ export default function AdminPage({
           projectId={workspaceProjectId} id={measurementTakeoffDetail.id} sessionIdentity={user?.id}
           autoPrint={measurementTakeoffDetail.autoPrint} onClose={() => setMeasurementTakeoffDetail(null)}
         /> : null}
+        <Dialog open={Boolean(measurementTakeoffVoid)} onOpenChange={open => { if (!open && !transitionMeasurementTakeoff.isPending) { setMeasurementTakeoffVoid(null); setMeasurementTakeoffVoidReason(""); } }}>
+          <DialogContent className="max-w-[calc(100%-2rem)] rounded-2xl"><DialogHeader><DialogTitle>作废项目部收方</DialogTitle><DialogDescription>单号：{measurementTakeoffVoid?.takeoffNo ?? "—"}</DialogDescription></DialogHeader>
+            <div className="space-y-3"><p className="rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-800">作废不是物理删除：原始收方、现场图片和审计记录都会保留。若已关联分包批次或付款链路，服务端会拒绝作废。</p><div><Label>作废原因（必填）</Label><Textarea className="mt-1" value={measurementTakeoffVoidReason} onChange={event => setMeasurementTakeoffVoidReason(event.target.value)} placeholder="例如：工程量录入错误，需重新按复测数据建立收方" maxLength={500} /></div></div>
+            <DialogFooter><Button variant="outline" onClick={() => { setMeasurementTakeoffVoid(null); setMeasurementTakeoffVoidReason(""); }}>取消</Button><Button className="bg-rose-700 hover:bg-rose-800" disabled={transitionMeasurementTakeoff.isPending} onClick={() => { const reason = measurementTakeoffVoidReason.trim(); if (!reason || !measurementTakeoffVoid) { toast.error("请填写作废原因"); return; } transitionMeasurementTakeoff.mutate({ projectId: workspaceProjectId, id: measurementTakeoffVoid.id, targetStatus: "void", reviewNote: reason }); }}>确认作废</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
         {hasBusinessWorkspaceProject ? (
           <SubcontractPaymentSettlementManager projectId={workspaceProjectId} />
         ) : null}
@@ -13429,7 +13437,7 @@ export default function AdminPage({
             </section>
             <LedgerTable
               title="项目部工程量收方台账"
-              description="PC 与手机同步维护详细内容、测量明细和现场图片；所有状态可查看详情 / A4 打印，只有草稿或退回可编辑。分包只关联已审核或已锁定收方。"
+              description="PC 与手机同步维护详细内容、测量明细和现场图片；草稿/退回可修改或申请作废，已提交、复核、审核、锁定记录只读。作废保留原记录和审计，不物理删除；已关联分包或付款链路的收方不能作废。"
               columns={["正式单号 / 日期", "工程项目 / 位置", "工程量 / 业主单价", "申报金额", "状态"]}
               rows={(subcontractTakeoffs.data ?? []).map(takeoff => ({
                 id: takeoff.id,
@@ -13440,9 +13448,10 @@ export default function AdminPage({
                 actions: <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => setMeasurementTakeoffDetail({ projectId: workspaceProjectId, id: takeoff.id })}>详情</Button>
                   <Button size="sm" variant="outline" onClick={() => setMeasurementTakeoffDetail({ projectId: workspaceProjectId, id: takeoff.id, autoPrint: true })}>A4 打印</Button>
-                  {measurementTakeoffCapabilities.data?.canSubmit && ["draft", "rejected"].includes(takeoff.status) ? <>
-                    <Button size="sm" variant="outline" onClick={() => openTakeoffEditor(takeoff.id)}>维护草稿</Button>
-                    <Button size="sm" variant="outline" disabled={transitionMeasurementTakeoff.isPending} onClick={() => transitionMeasurementTakeoff.mutate({ projectId: workspaceProjectId, id: takeoff.id, targetStatus: "submitted", reviewNote: null })}>提交复核</Button>
+                  {(measurementTakeoffCapabilities.data?.canSubmit || measurementTakeoffCapabilities.data?.canReview) && ["draft", "rejected"].includes(takeoff.status) ? <>
+                    {measurementTakeoffCapabilities.data?.canSubmit ? <Button size="sm" variant="outline" onClick={() => openTakeoffEditor(takeoff.id)}>修改（维护草稿）</Button> : null}
+                    {measurementTakeoffCapabilities.data?.canSubmit ? <Button size="sm" variant="outline" disabled={transitionMeasurementTakeoff.isPending} onClick={() => transitionMeasurementTakeoff.mutate({ projectId: workspaceProjectId, id: takeoff.id, targetStatus: "submitted", reviewNote: null })}>提交复核</Button> : null}
+                    <Button size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => { setMeasurementTakeoffVoid({ id: takeoff.id, takeoffNo: takeoff.takeoffNo }); setMeasurementTakeoffVoidReason(""); }}>作废</Button>
                   </> : null}
                 </div>,
               }))}

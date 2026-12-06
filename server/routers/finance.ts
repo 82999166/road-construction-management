@@ -33,6 +33,7 @@ import {
   measurementClaims,
   measurementTakeoffEvidences,
   measurementTakeoffRecords,
+  subcontractPackages,
   laborWorkers,
   machineCostRecords,
   machinePaymentSettlements,
@@ -4077,6 +4078,26 @@ export const measurementRouter = router({
           code: "FORBIDDEN",
           message: "当前岗位无收方复核、审核或锁定权限",
         });
+      if (input.targetStatus === "void") {
+        const reason = input.reviewNote?.trim();
+        if (!reason)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "收方作废必须填写原因，便于审计追溯" });
+        const linkedPackages = await db
+          .select({ id: subcontractPackages.id, status: subcontractPackages.status })
+          .from(subcontractPackages)
+          .where(and(eq(subcontractPackages.projectId, input.projectId), eq(subcontractPackages.measurementTakeoffId, input.id)));
+        if (linkedPackages.some(packageRow => packageRow.status !== "void"))
+          throw new TRPCError({ code: "CONFLICT", message: "该收方已关联分包批次，不能作废；请先处理下游分包及付款链路" });
+        if (record.measurementClaimId) {
+          const [claim] = await db
+            .select({ status: measurementClaims.status })
+            .from(measurementClaims)
+            .where(eq(measurementClaims.id, record.measurementClaimId))
+            .limit(1);
+          if (claim && claim.status !== "void")
+            throw new TRPCError({ code: "CONFLICT", message: "该收方已关联有效工程计量申报，不能作废；请先处理计量结算链路" });
+        }
+      }
       const patch: Partial<typeof measurementTakeoffRecords.$inferInsert> = {
         status: input.targetStatus,
         reviewNote: input.reviewNote ?? null,

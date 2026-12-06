@@ -139,10 +139,11 @@ const PRINT_CSS = `
 .takeoff-print .takeoff-signatures td { height: 14mm; }
 .takeoff-print .takeoff-evidence-page { break-before: page; page-break-before: always; }
 .takeoff-print .takeoff-evidence-page h2 { margin-top: 0; }
-.takeoff-print .takeoff-photo { margin: 3mm 0 4mm; }
-.takeoff-print .takeoff-photo-heading { font-weight: 700; margin: 0 0 1mm; white-space: pre-wrap; overflow-wrap: anywhere; break-after: avoid; }
-.takeoff-print .takeoff-photo img { display: block; width: 100%; max-width: 100%; height: 95mm; object-fit: contain; object-position: center; border: 1px solid #000; break-inside: avoid; page-break-inside: avoid; }
-.takeoff-print .takeoff-photo-text { font-size: 9px; margin-top: 1mm; }
+.takeoff-print .takeoff-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; align-items: start; }
+.takeoff-print .takeoff-photo { margin: 0; }
+.takeoff-print .takeoff-photo-heading { font-weight: 700; font-size: 9px; line-height: 1.3; margin: 0 0 1mm; white-space: pre-wrap; overflow-wrap: anywhere; break-after: avoid; }
+.takeoff-print .takeoff-photo img { display: block; width: 100%; max-width: 100%; height: 52mm; object-fit: contain; object-position: center; border: 1px solid #000; break-inside: avoid; page-break-inside: avoid; }
+.takeoff-print .takeoff-photo-text { font-size: 8px; line-height: 1.35; margin-top: 1mm; white-space: pre-wrap; overflow-wrap: anywhere; }
 `;
 
 function text(value: unknown, empty = "未填写"): string {
@@ -209,15 +210,17 @@ function evidenceHtml(detail: TakeoffDetail, allowBlob = false): string {
   }
   if (detail.evidences.length === 0) return '<section class="takeoff-evidence-page"><h2>现场照片附件</h2><p class="takeoff-prose">未归档照片</p></section>';
   let html = "";
-  // 不截取照片；每两张新建一组。超长说明自然续页，下一组仍从新页开始。
+  // 不截取照片；每四张按2×2新建一组。超长说明自然续页，下一组仍从新页开始。
   for (let index = 0; index < detail.evidences.length; index += 1) {
+    const groupStart = index - (index % 4);
+    const groupEnd = Math.min(groupStart + 4, detail.evidences.length);
+    if (index === groupStart) {
+      html += `<section class="takeoff-evidence-page" data-attachment-group="${Math.floor(index / 4) + 1}"><h2>现场照片附件 · 第${Math.floor(index / 4) + 1}组（每页4张）</h2><p class="takeoff-note">项目：${text(detail.project.name)}\n正式单号：${text(detail.record.takeoffNo)}\n状态：${escapePrintHtml(statusText(detail.record.status))}</p><div class="takeoff-photo-grid">`;
+    }
     const photo = detail.evidences[index];
     const url = safePhotoUrl(photo, index, allowBlob);
-    if (index % 2 === 0) {
-      html += `<section class="takeoff-evidence-page" data-attachment-group="${Math.floor(index / 2) + 1}"><h2>现场照片附件 · 第${Math.floor(index / 2) + 1}组</h2><p class="takeoff-note">项目：${text(detail.project.name)}\n正式单号：${text(detail.record.takeoffNo)}\n状态：${escapePrintHtml(statusText(detail.record.status))}</p>`;
-    }
     html += `<figure class="takeoff-photo" data-photo-id="${escapePrintHtml(photo.evidenceId)}"><p class="takeoff-photo-heading">照片 ${index + 1} / ${detail.evidences.length} · 文件名：${text(photo.fileName)}</p><img src="${escapePrintHtml(url)}" alt="${escapePrintHtml(`归档现场照片 ${index + 1}`)}" loading="eager" decoding="sync" referrerpolicy="no-referrer"><figcaption class="takeoff-photo-text">归档记录时间：${escapePrintHtml(dateText(photo.capturedAt))}\n说明：${text(photo.description)}</figcaption></figure>`;
-    if (index % 2 === 1 || index === detail.evidences.length - 1) html += "</section>";
+    if (index === groupEnd - 1) html += "</div></section>";
   }
   return html;
 }
