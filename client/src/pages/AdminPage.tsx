@@ -509,6 +509,7 @@ type ProjectForm = {
   startDate: string;
   endDate: string;
   costCenterCode: string;
+  takeoffReviewerUserId: string;
   sortOrder: string;
 };
 type PositionForm = {
@@ -1023,6 +1024,7 @@ const EMPTY_PROJECT_FORM: ProjectForm = {
   startDate: "",
   endDate: "",
   costCenterCode: "",
+  takeoffReviewerUserId: "",
   sortOrder: "0",
 };
 const EMPTY_POSITION_FORM: PositionForm = {
@@ -3451,9 +3453,10 @@ export default function AdminPage({
     { enabled: canQuery && isSubcontract }
   );
   const measurementTakeoffCapabilities =
-    trpc.measurement.takeoffCapabilities.useQuery(undefined, {
-      enabled: canQuery && isSubcontract,
-    });
+    trpc.measurement.takeoffCapabilities.useQuery(
+      { projectId: workspaceProjectId },
+      { enabled: canQuery && isSubcontract && hasBusinessWorkspaceProject }
+    );
   const subcontractTeams = trpc.subcontract.listTeams.useQuery(
     workspaceProjectInput,
     { enabled: canQuery && isSubcontract && hasBusinessWorkspaceProject }
@@ -7038,6 +7041,9 @@ export default function AdminPage({
         startDate: projectForm.startDate || null,
         endDate: projectForm.endDate || null,
         costCenterCode: projectForm.costCenterCode.trim() || null,
+        takeoffReviewerUserId: projectForm.takeoffReviewerUserId
+          ? Number(projectForm.takeoffReviewerUserId)
+          : null,
         sortOrder: Number(projectForm.sortOrder || 0),
       });
     };
@@ -7207,6 +7213,9 @@ export default function AdminPage({
                           ? toDeviceDateInput(item.endDate)
                           : "",
                         costCenterCode: item.costCenterCode ?? "",
+                        takeoffReviewerUserId: item.takeoffReviewerUserId
+                          ? String(item.takeoffReviewerUserId)
+                          : "",
                         sortOrder: String(item.sortOrder),
                       })
                     }
@@ -7505,6 +7514,29 @@ export default function AdminPage({
                       ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div>
+                <Label>项目部工程量收方指定复核人</Label>
+                <Select
+                  value={projectForm.takeoffReviewerUserId || "UNASSIGNED"}
+                  onValueChange={value =>
+                    setProjectForm({
+                      ...projectForm,
+                      takeoffReviewerUserId: value === "UNASSIGNED" ? "" : value,
+                    })
+                  }
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="UNASSIGNED">暂不指定（仅管理员兜底）</SelectItem>
+                    {(users.data ?? []).filter(user => user.localAccountStatus === "active").map(user => (
+                      <SelectItem key={user.id} value={String(user.id)}>
+                        {user.name || `用户 #${user.id}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-slate-500">指定人必须具备项目经理或计量负责人角色，并拥有本项目有效授权；未指定时仅系统管理员可复核。</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

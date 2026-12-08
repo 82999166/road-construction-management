@@ -635,13 +635,13 @@ describe("采购、工程计量与财务 tRPC 路由", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("项目收方将施工管理员限定为提交岗，计量负责人限定为复核岗", async () => {
+  it("项目收方由指定复核人或管理员复核，施工管理员仅负责提交", async () => {
     vi.mocked(getEffectiveRoleCodes).mockResolvedValue([
       "CONSTRUCTION_MANAGER",
     ]);
     await expect(
-      measurementRouter.createCaller(createAuthContext()).takeoffCapabilities()
-    ).resolves.toEqual({ canSubmit: true, canReview: false });
+      measurementRouter.createCaller(createAuthContext()).takeoffCapabilities({ projectId: 10 })
+    ).resolves.toMatchObject({ canSubmit: true, canReview: false, isAdminFallback: false });
 
     vi.mocked(getDb).mockResolvedValue(
       withNumberingFixture(createSelectDb([{ id: 501, projectId: 10, status: "submitted" }]) as never)
@@ -657,8 +657,8 @@ describe("采购、工程计量与财务 tRPC 路由", () => {
 
     vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MEASUREMENT_MANAGER"]);
     await expect(
-      measurementRouter.createCaller(createAuthContext()).takeoffCapabilities()
-    ).resolves.toEqual({ canSubmit: false, canReview: true });
+      measurementRouter.createCaller(createAuthContext()).takeoffCapabilities({ projectId: 10 })
+    ).resolves.toMatchObject({ canSubmit: false, canReview: false, isAdminFallback: false });
     await expect(
       measurementRouter.createCaller(createAuthContext()).saveTakeoff({
         projectId: 10,
@@ -729,7 +729,7 @@ describe("采购、工程计量与财务 tRPC 路由", () => {
   });
 
   it("收方复核、审核与锁定均写入审计和服务号深链，锁定后不得关联证据", async () => {
-    vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MEASUREMENT_MANAGER"]);
+    vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["ALL"]);
     const updateWhere = vi.fn(async () => undefined);
     const values = vi.fn(async () => undefined);
     vi.mocked(getDb).mockResolvedValue(withNumberingFixture({

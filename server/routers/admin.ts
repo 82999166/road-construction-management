@@ -7,7 +7,7 @@ import {
   getLegacyCompensation,
   assertCompanyPayrollAdvance,
 } from "../services/personnelLegacyBridge";
-import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { parse as parseCookie } from "cookie";
 import { TRPCError } from "@trpc/server";
@@ -1590,6 +1590,7 @@ export const adminRouter = router({
           startDate: z.string().date().nullable().optional(),
           endDate: z.string().date().nullable().optional(),
           costCenterCode: z.string().max(64).nullable().optional(),
+          takeoffReviewerUserId: z.number().int().positive().nullable().optional(),
           sortOrder: z.number().int().min(0).default(0),
           expectedStatus: z.enum(["planning", "active", "suspended", "completed", "archived"]).optional(),
           confirmRestore: z.boolean().optional(),
@@ -1668,6 +1669,28 @@ export const adminRouter = router({
               message: "项目归属组织必须是已启用的有效节点",
             });
           }
+        }
+        if (input.takeoffReviewerUserId !== null && input.takeoffReviewerUserId !== undefined) {
+          if (!input.id) throw new TRPCError({ code: "BAD_REQUEST", message: "请先保存项目，再指定收方复核人" });
+          const [reviewer] = await db.select({ id: users.id, name: users.name, status: userProfiles.status })
+            .from(users)
+            .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+            .where(eq(users.id, input.takeoffReviewerUserId)).limit(1);
+          if (!reviewer || reviewer.status !== "active") throw new TRPCError({ code: "BAD_REQUEST", message: "指定复核人必须是有效在职人员" });
+          const now = new Date();
+          const [assignment] = await db.select({ id: userRoleAssignments.id })
+            .from(userRoleAssignments)
+            .innerJoin(systemRoles, eq(userRoleAssignments.roleId, systemRoles.id))
+            .leftJoin(projects, eq(projects.id, input.id))
+            .where(and(
+              eq(userRoleAssignments.userId, input.takeoffReviewerUserId),
+              eq(userRoleAssignments.status, "active"),
+              inArray(systemRoles.code, ["PROJECT_MANAGER", "MEASUREMENT_MANAGER"]),
+              or(eq(userRoleAssignments.projectId, input.id), projects.organizationId !== null ? eq(userRoleAssignments.organizationId, projects.organizationId) : eq(userRoleAssignments.projectId, input.id)),
+              or(isNull(userRoleAssignments.validFrom), lte(userRoleAssignments.validFrom, now)),
+              or(isNull(userRoleAssignments.validTo), gte(userRoleAssignments.validTo, now)),
+            )).limit(1);
+          if (!assignment) throw new TRPCError({ code: "BAD_REQUEST", message: "指定复核人必须具备项目经理或计量负责人角色，并拥有本项目有效授权" });
         }
         if (
           input.startDate &&

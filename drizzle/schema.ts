@@ -134,6 +134,8 @@ export const projects = mysqlTable(
     startDate: date("startDate"),
     endDate: date("endDate"),
     costCenterCode: varchar("costCenterCode", { length: 64 }),
+    /** 项目部工程量收方指定复核人；为空时仅系统管理员可复核。 */
+    takeoffReviewerUserId: int("takeoffReviewerUserId"),
     sortOrder: int("sortOrder").default(0).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -141,6 +143,7 @@ export const projects = mysqlTable(
   table => ({
     codeUnique: uniqueIndex("projects_code_unique").on(table.code),
     parentIndex: index("projects_parent_index").on(table.parentId),
+    takeoffReviewerIndex: index("projects_takeoff_reviewer_index").on(table.takeoffReviewerUserId),
   })
 );
 

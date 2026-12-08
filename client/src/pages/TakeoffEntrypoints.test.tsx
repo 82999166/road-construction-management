@@ -9,7 +9,9 @@ describe("项目部收方真实入口接线", () => {
     expect(part).toContain("save={input => saveMeasurementTakeoff.mutateAsync(input)}"); expect(part).toContain("onSaved={refreshSubcontractWorkspace}");
     expect(part).toContain('title="项目部工程量收方台账"'); expect(part).toContain("rows={(subcontractTakeoffs.data ?? []).map");
     expect(part).toContain("维护草稿"); expect(part).toContain("A4 打印"); expect(part).not.toContain("measurementTakeoffForm");
-    expect(admin).toContain("trpc.measurement.takeoffCapabilities.useQuery"); expect(part).toContain("measurementTakeoffCapabilities.data?.canSubmit");
+    expect(admin).toContain("trpc.measurement.takeoffCapabilities.useQuery");
+    expect(admin).toContain("{ projectId: workspaceProjectId }");
+    expect(part).toContain("measurementTakeoffCapabilities.data?.canSubmit");
   });
   it("PC保留分包关联只取已审核/已锁定，保留施工队、付款和批次流程", () => {
     expect(admin).toContain('["approved", "locked"].includes(item.status)');
@@ -21,7 +23,9 @@ describe("项目部收方真实入口接线", () => {
     expect(mobile).toContain("onClick={() => openTakeoff(takeoff)}"); expect(mobile).toContain("<TakeoffEditor");
     expect(mobile).toContain("save={input => saveTakeoff.mutateAsync(input)}"); expect(mobile).toContain("onSaved={refreshData}");
     expect(mobile).toContain("<TakeoffDetailDialog"); expect(mobile).toContain("autoPrint: true");
+    expect(mobile).toContain("{ projectId: selectedProjectId }");
     expect(mobile).toContain("takeoffCapabilities.data?.canSubmit"); expect(mobile).toContain("takeoffCapabilities.data?.canReview");
+    expect(mobile).toContain("项目指定复核人复核、审核并锁定；管理员兜底");
     expect(mobile).not.toContain("function submitTakeoff()");
   });
   it("手机原有submit/review/锁定和草稿退出安全不删除，图片独立拍照/相册", () => {

@@ -3,7 +3,7 @@ import { saveMeasurementTakeoff, uploadTakeoffAttachment, getTakeoffDetail, list
 import { lockBusinessEvidenceBindings, evidencePointerIds } from "../services/evidenceBinding";
 import { lockEvidenceProject, assertEvidenceConditionalWrite } from "../services/evidenceIntegrity";
 import { newBusinessDocumentNumber, runBusinessDocumentCreation, afterBusinessDocumentCommit, businessCreationRequestKey } from "../services/businessDocumentCreation";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt, isNull, or } from "drizzle-orm";
 import {
   assertOrderClosure,
   assertReceiptCapacity,
@@ -56,6 +56,8 @@ import {
   transportVehicles,
   machines,
   users,
+  systemRoles,
+  userRoleAssignments,
 } from "../../drizzle/schema";
 import {
   assertApprovalTransition,
@@ -966,12 +968,44 @@ function canSubmitTakeoff(roleCodes: readonly string[]) {
 }
 
 function canReviewTakeoff(roleCodes: readonly string[]) {
-  return (
-    roleCodes.includes("ALL") ||
-    roleCodes.some(role =>
-      ["MEASUREMENT_MANAGER", "PROJECT_MANAGER"].includes(role)
-    )
-  );
+  return roleCodes.includes("ALL");
+}
+
+/** 收方复核权必须绑定到当前项目的指定人员；ALL 仅表示系统管理员兜底。 */
+async function canReviewProjectTakeoff(
+  ctx: Parameters<typeof requireAuthenticatedUser>[0],
+  projectId: number,
+  roleCodes: readonly string[]
+) {
+  if (roleCodes.includes("ALL")) return { allowed: true, reviewerName: null, isAdminFallback: true };
+  const user = requireAuthenticatedUser(ctx);
+  const db = await getDb();
+  if (!db) return { allowed: false, reviewerName: null, isAdminFallback: false };
+  const [project] = await db
+    .select({ reviewerId: projects.takeoffReviewerUserId, organizationId: projects.organizationId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project?.reviewerId || project.reviewerId !== user.id) {
+    return { allowed: false, reviewerName: null, isAdminFallback: false };
+  }
+  const now = new Date();
+  const [assignment] = await db
+    .select({ roleCode: systemRoles.code })
+    .from(userRoleAssignments)
+    .innerJoin(systemRoles, eq(userRoleAssignments.roleId, systemRoles.id))
+    .where(and(
+      eq(userRoleAssignments.userId, user.id),
+      eq(userRoleAssignments.status, "active"),
+      inArray(systemRoles.code, ["PROJECT_MANAGER", "MEASUREMENT_MANAGER"]),
+      or(eq(userRoleAssignments.projectId, projectId), project.organizationId !== null ? eq(userRoleAssignments.organizationId, project.organizationId) : eq(userRoleAssignments.projectId, projectId)),
+      or(isNull(userRoleAssignments.validFrom), lte(userRoleAssignments.validFrom, now)),
+      or(isNull(userRoleAssignments.validTo), gte(userRoleAssignments.validTo, now)),
+    ))
+    .limit(1);
+  if (!assignment) return { allowed: false, reviewerName: null, isAdminFallback: false };
+  const [reviewer] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id)).limit(1);
+  return { allowed: true, reviewerName: reviewer?.name ?? null, isAdminFallback: false };
 }
 
 /** 已审核计量只能由会计、财务负责人或系统管理员结算确认。 */
@@ -3942,13 +3976,20 @@ export const measurementRouter = router({
   }),
 
   /** 仅投影当前用户可办理的收方动作，不向浏览器泄露角色原始授权明细。 */
-  takeoffCapabilities: protectedProcedure.query(async ({ ctx }) => {
-    const roleCodes = await assertMeasurementAccess(ctx);
-    return {
-      canSubmit: canSubmitTakeoff(roleCodes),
-      canReview: canReviewTakeoff(roleCodes),
-    };
-  }),
+  takeoffCapabilities: protectedProcedure
+    .input(z.object({ projectId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      const roleCodes = await assertMeasurementAccess(ctx);
+      await assertProjectInCurrentScope(ctx, input.projectId);
+      const review = await canReviewProjectTakeoff(ctx, input.projectId, roleCodes);
+      return {
+        canSubmit: canSubmitTakeoff(roleCodes),
+        canReview: review.allowed,
+        reviewerName: review.reviewerName,
+        isDesignatedReviewer: review.allowed && !review.isAdminFallback,
+        isAdminFallback: review.isAdminFallback,
+      };
+    }),
 
   /** 仅向浏览器投影可办理的计量申报动作，页面不再以“是否超级管理员”替代岗位权限。 */
   claimCapabilities: protectedProcedure.query(async ({ ctx }) => {
@@ -4062,7 +4103,7 @@ export const measurementRouter = router({
       if (
         ["submitted", "void"].includes(input.targetStatus) &&
         !canSubmitTakeoff(roleCodes) &&
-        !canReviewTakeoff(roleCodes)
+        !(await canReviewProjectTakeoff(ctx, input.projectId, roleCodes)).allowed
       )
         throw new TRPCError({
           code: "FORBIDDEN",
