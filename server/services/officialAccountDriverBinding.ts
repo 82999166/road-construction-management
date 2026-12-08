@@ -10,7 +10,12 @@ import { buildSingleFieldSummary, fingerprintOfficialAccountOpenId, getOfficialA
 import { buildDriverReadRanges, driverBusinessDayStart, driverRangeCovers, driverSettlementPaymentFacts, type DriverReadRange, type DriverReadSubject } from "./driverPortalAccess";
 import { sumConfirmedCarryForwardOffsets } from "./settlementPayments";
 
-const DRIVER_BINDING_REQUEST_TTL_MS = 30 * 60 * 1_000;
+/**
+ * 服务号消息可能因司机不在现场、微信消息延迟或重复打开而晚于半小时处理。
+ * 令牌仍然只允许一次消费，并且提交时还必须校验车辆登记手机号；延长有效期
+ * 只减少正常司机拿到“已过期”页面的概率，不放宽绑定凭据或账号权限。
+ */
+const DRIVER_BINDING_REQUEST_TTL_MS = 2 * 60 * 60 * 1_000;
 const DRIVER_PORTAL_SESSION_TTL_MS = 8 * 60 * 60 * 1_000;
 
 export type DriverBindingRequestStatus =

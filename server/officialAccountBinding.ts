@@ -321,7 +321,7 @@ export function registerOfficialAccountBindingRoutes(app: Express) {
     }
     const request = await createOfficialAccountDriverBindingRequest(message.fromUserName);
     const reply = request.success
-      ? `请点击以下链接绑定渣土车司机微信：\n${request.url}\n\n链接30分钟内有效。绑定时只需输入完整车牌号，司机不会获得后台登录权限。`
+      ? `请点击以下链接绑定渣土车司机微信：\n${request.url}\n\n链接2小时内有效且只能使用一次。绑定时需输入完整车牌号、车辆登记手机号并设置登录密码，司机不会获得后台管理权限。`
       : "司机绑定入口暂未配置完成，请联系管理员检查服务号业务跳转地址与事件推送 Token。";
     res.type("application/xml").send(buildWechatTextReplyXml({ toUserName: message.fromUserName, fromUserName: message.toUserName, content: reply }));
   });
