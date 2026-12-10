@@ -1634,6 +1634,33 @@ export const machineLeaseRules = mysqlTable(
   })
 );
 
+/**
+ * 机械租金计费状态区间。
+ * paused 为暂停作业区间，stopped 为停止租金且无结束日；历史区间只追加不覆盖。
+ */
+export const machineLeaseStatusPeriods = mysqlTable(
+  "machine_lease_status_periods",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    machineId: int("machineId").notNull(),
+    projectId: int("projectId").notNull(),
+    status: mysqlEnum("status", ["paused", "stopped"]).notNull(),
+    startsOn: date("startsOn").notNull(),
+    endsOn: date("endsOn"),
+    reason: varchar("reason", { length: 500 }).notNull(),
+    createdBy: int("createdBy").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({
+    machinePeriodIndex: index("machine_lease_status_periods_machine_period_index").on(
+      table.machineId,
+      table.projectId,
+      table.startsOn,
+      table.endsOn
+    ),
+  })
+);
+
 /** 机械油料、修理、加班、进退场等成本明细。 */
 export const machineCostRecords = mysqlTable(
   "machine_cost_records",

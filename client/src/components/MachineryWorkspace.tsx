@@ -142,6 +142,20 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
       retry: false,
     }
   );
+  const leaseStatusPeriods = trpc.machinery.listLeaseStatusPeriods.useQuery(
+    { projectId, machineId: Number(selectedMachineId || 0) },
+    {
+      enabled: active && detailOpen && Boolean(projectId) && Boolean(selectedMachineId),
+      retry: false,
+    }
+  );
+  const setLeaseStatusPeriod = trpc.machinery.setLeaseStatusPeriod.useMutation({
+    onSuccess: async () => {
+      toast.success("租金状态已保存");
+      await Promise.all([leaseStatusPeriods.refetch(), analysis.refetch(), machines.refetch()]);
+    },
+    onError: error => toast.error(getUserFacingErrorMessage(error, "租金状态保存失败")),
+  });
   const statements = trpc.machinery.listMonthlyStatements.useQuery(
     { projectId, period },
     {
@@ -811,6 +825,60 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                       : `${machineryMoney(analysis.data.rental.dailyRate)} / 天`}
                     （月租按自然日折算，仅供查看）
                   </p>
+                </div>
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-amber-950">租金状态</p>
+                      <p className="text-xs text-amber-800">
+                        {analysis.data?.leaseStatus?.fullyStopped
+                          ? "已停止计租"
+                          : analysis.data?.leaseStatus?.pausedDays
+                            ? `暂停 ${analysis.data.leaseStatus.pausedDays} 天，剩余按有效天数计租`
+                            : "正常计租"}
+                      </p>
+                    </div>
+                    {capabilities.data?.canManageLeaseStatus && !leaseStatusPeriods.data?.some(row => row.status === "stopped") ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={setLeaseStatusPeriod.isPending}
+                          onClick={() => {
+                            const startsOn = window.prompt("暂停开始日期（YYYY-MM-DD）", formatChinaDate(new Date()));
+                            if (!startsOn) return;
+                            const endsOn = window.prompt("恢复计租日期（YYYY-MM-DD，结束日期当天仍暂停）");
+                            if (!endsOn) return;
+                            const reason = window.prompt("暂停原因");
+                            if (!reason?.trim()) return toast.error("请填写暂停原因");
+                            setLeaseStatusPeriod.mutate({ machineId: selected.id, projectId, status: "paused", startsOn, endsOn, reason: reason.trim() });
+                          }}
+                        >暂停作业</Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={setLeaseStatusPeriod.isPending}
+                          onClick={() => {
+                            if (!window.confirm("停止后从生效日起永久停止租金，且不能再次启用。确认继续？")) return;
+                            const startsOn = window.prompt("停止生效日期（YYYY-MM-DD）", formatChinaDate(new Date()));
+                            if (!startsOn) return;
+                            const reason = window.prompt("停止原因");
+                            if (!reason?.trim()) return toast.error("请填写停止原因");
+                            setLeaseStatusPeriod.mutate({ machineId: selected.id, projectId, status: "stopped", startsOn, endsOn: null, reason: reason.trim() });
+                          }}
+                        >停止租金</Button>
+                      </div>
+                    ) : null}
+                  </div>
+                  {leaseStatusPeriods.data?.length ? (
+                    <div className="mt-2 space-y-1 text-xs text-amber-950">
+                      {leaseStatusPeriods.data.map(row => (
+                        <p key={row.id}>
+                          {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason} · {row.creatorName || "系统用户"}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
                   {MACHINERY_COST_SCOPE_NOTE}

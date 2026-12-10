@@ -272,6 +272,24 @@ export default function MachineOwnerPortalPage() {
                         ? `合同计价：${({ monthly: "月租", daily: "日租", hourly: "小时租", shift: "台班" } as Record<string, string>)[item.machine.leaseRule.billingType]} ${money(item.machine.leaseRule.rate)}`
                         : "未登记有效计价合同"}
                     </p>
+                    <div className="mt-2 rounded-lg border border-[#ead9b9] bg-[#fff8ea] p-2 text-xs text-[#7a5a35]">
+                      <p className="font-semibold">
+                        当前租金状态：{item.leaseStatus?.fullyStopped
+                          ? "已停止计租"
+                          : item.leaseStatus?.pausedDays
+                            ? `暂停 ${item.leaseStatus.pausedDays} 天，当前有效计租 ${item.leaseStatus.billableDays} 天`
+                            : "正常计租"}
+                      </p>
+                      {item.leaseStatusPeriods?.length ? (
+                        <div className="mt-1 space-y-0.5">
+                          {item.leaseStatusPeriods.map(row => (
+                            <p key={`${row.startsOn}-${row.status}`}>
+                              {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
                     <Button
                       variant="outline"
                       className="h-10 w-full border-[#b9d2c4] bg-[#f7fbf8] text-[#35604e]"

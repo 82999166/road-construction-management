@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => ({
   analysis: vi.fn(),
   statements: vi.fn(),
   payments: vi.fn(),
+  leaseStatusPeriods: vi.fn(),
   costs: vi.fn(),
   overtime: vi.fn(),
   maintenance: vi.fn(),
@@ -30,6 +31,8 @@ vi.mock("@/lib/trpc", () => ({
       getMachineAnalysis: { useQuery: mock.analysis },
       listMonthlyStatements: { useQuery: mock.statements },
       listPaymentSettlements: { useQuery: mock.payments },
+      listLeaseStatusPeriods: { useQuery: mock.leaseStatusPeriods },
+      setLeaseStatusPeriod: { useMutation: () => ({ mutate: mock.mutate, isPending: false }) },
       printSummary: { useQuery: mock.costs },
       listDailyOperations: { useQuery: mock.overtime },
       transitionMonthlyStatement: {
@@ -311,6 +314,7 @@ beforeEach(() => {
       settlement(101, { machineId: 2, machine: machine(2) }),
     ])
   );
+  mock.leaseStatusPeriods.mockReturnValue(result([]));
   mock.costs.mockReturnValue(result({ records: [], summary: { amount: 0 } }));
   mock.overtime.mockReturnValue(result([]));
 });

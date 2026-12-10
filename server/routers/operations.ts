@@ -41,6 +41,7 @@ import {
   machineCostRecords,
   machineDailyOperations,
   machineLeaseRules,
+  machineLeaseStatusPeriods,
   machineMonthlyStatements,
   machinePaymentSettlements,
   machines,
@@ -164,6 +165,11 @@ import {
   resolveResourcePerson,
 } from "../services/personnelLegacyBridge";
 import { chinaBusinessDate } from "../services/chinaBusinessTime";
+import {
+  calculateMachineLeaseAmount,
+  calculateMachineLeaseStatusSummary,
+  type MachineLeaseStatusPeriod,
+} from "../services/machineLeaseStatus";
 import {
   assertNoOpenTransportTrip,
   assertVehicleMinimumNfcInvoiceInterval,
@@ -392,6 +398,39 @@ const machineLeaseRuleInput = z
       path: ["effectiveTo"],
     }
   );
+
+const machineLeaseStatusPeriodInput = z
+  .object({
+    machineId: z.number().int().positive(),
+    projectId: z.number().int().positive(),
+    status: z.enum(["paused", "stopped"]),
+    startsOn: businessDateSchema,
+    endsOn: businessDateSchema.nullable().optional(),
+    reason: z.string().trim().min(2, "请填写暂停或停止原因").max(500),
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === "paused" && !value.endsOn) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endsOn"],
+        message: "暂停作业必须填写恢复计租日期",
+      });
+    }
+    if (value.endsOn && value.endsOn < value.startsOn) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endsOn"],
+        message: "结束日期不得早于开始日期",
+      });
+    }
+    if (value.status === "stopped" && value.endsOn) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endsOn"],
+        message: "停止租金不填写结束日期；如需恢复请使用暂停作业并填写恢复日期",
+      });
+    }
+  });
 
 /** 机械成本金额通过数量乘单价服务端计算，客户端不允许直接写入应结金额。 */
 const machineCostInput = machineCostSaveSchema;
@@ -1172,6 +1211,33 @@ function getMonthRange(period: string) {
   };
 }
 
+async function listMachineLeaseStatusPeriods(
+  db: Parameters<typeof readMachineCostCandidates>[0],
+  machineId: number,
+  projectId: number,
+  range: { start: Date; endExclusive: Date }
+) {
+  return db
+    .select()
+    .from(machineLeaseStatusPeriods)
+    .where(
+      and(
+        eq(machineLeaseStatusPeriods.machineId, machineId),
+        eq(machineLeaseStatusPeriods.projectId, projectId),
+        lt(machineLeaseStatusPeriods.startsOn, range.endExclusive),
+        or(
+          isNull(machineLeaseStatusPeriods.endsOn),
+          gte(machineLeaseStatusPeriods.endsOn, range.start)
+        )
+      )
+    );
+}
+
+function machineLeaseDateText(value: unknown) {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
 /** 金额一律保留两位小数，避免浮点误差进入结算与审计记录。 */
 function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -1181,6 +1247,7 @@ function roundMoney(value: number) {
 function calculateMonthlyMachineStatement(input: {
   billingType: "monthly" | "daily" | "hourly" | "shift";
   rate: number;
+  machineBillableRatio?: number;
   overtimeHourlyRate: number;
   machineWorkDays: number;
   machineOvertimeHours: number;
@@ -1193,8 +1260,13 @@ function calculateMonthlyMachineStatement(input: {
 }) {
   const machineBaseOutput =
     input.billingType === "monthly"
-      ? roundMoney((input.rate / 30) * input.machineWorkDays)
-      : roundMoney(input.rate * input.machineWorkDays);
+      ? roundMoney(
+          (input.rate / 30) * input.machineWorkDays *
+            (input.machineBillableRatio ?? 1)
+        )
+      : roundMoney(
+          input.rate * input.machineWorkDays * (input.machineBillableRatio ?? 1)
+        );
   const machineOvertimeRate =
     input.overtimeHourlyRate > 0
       ? input.overtimeHourlyRate
@@ -3809,7 +3881,7 @@ async function buildMachineMonthlyStatementPreview(
       code: "BAD_REQUEST",
       message: "当前结算期间未找到生效的机械租赁/计价规则",
     });
-  const [costRows, maintenanceRows] = await Promise.all([
+  const [costRows, maintenanceRows, leaseStatusRows] = await Promise.all([
     db
       .select()
       .from(machineCostRecords)
@@ -3835,7 +3907,17 @@ async function buildMachineMonthlyStatementPreview(
           lt(assetMaintenanceRecords.occurredAt, range.endExclusive)
         )
       ),
+    listMachineLeaseStatusPeriods(db, input.machineId, input.projectId, range),
   ]);
+  const leaseStatus = calculateMachineLeaseStatusSummary({
+    periodStart: formatChinaBusinessDate(range.start),
+    periodEndExclusive: formatChinaBusinessDate(range.endExclusive),
+    periods: leaseStatusRows.map(row => ({
+      status: row.status,
+      startsOn: machineLeaseDateText(row.startsOn),
+      endsOn: row.endsOn ? machineLeaseDateText(row.endsOn) : null,
+    })),
+  });
   const repairAmount =
     costRows
       .filter(item => item.costType === "repair")
@@ -3855,6 +3937,7 @@ async function buildMachineMonthlyStatementPreview(
   const statement = calculateMonthlyMachineStatement({
     billingType: rule.billingType,
     rate: Number(rule.rate),
+    machineBillableRatio: leaseStatus.billableRatio,
     overtimeHourlyRate: Number(rule.overtimeHourlyRate),
     machineWorkDays: input.machineWorkDays,
     machineOvertimeHours: input.machineOvertimeHours,
@@ -3893,6 +3976,7 @@ async function buildMachineMonthlyStatementPreview(
       effectiveFrom: rule.effectiveFrom,
       effectiveTo: rule.effectiveTo,
     },
+    leaseStatus,
     statement,
     source: {
       costRecordCount: costRows.length,
@@ -3979,6 +4063,8 @@ export const machineryRouter = router({
       return {
         canCreate: create.allowed,
         canEdit: edit.allowed,
+        canManageLeaseStatus:
+          edit.allowed && canManageSettlement(roleCodes),
         canManage:
           canManageSettlement(roleCodes) &&
           submit.allowed &&
@@ -3987,6 +4073,135 @@ export const machineryRouter = router({
         canSettle: canSettleFinancialRecord(roleCodes) && settle.allowed,
         canPay,
       };
+    }),
+
+  listLeaseStatusPeriods: protectedProcedure
+    .input(
+      z.object({
+        machineId: z.number().int().positive(),
+        projectId: z.number().int().positive(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      await assertMachineryAccess(ctx);
+      const { db } = await getScopedMachine(
+        ctx,
+        input.machineId,
+        input.projectId
+      );
+      const rows = await db
+        .select({
+          id: machineLeaseStatusPeriods.id,
+          status: machineLeaseStatusPeriods.status,
+          startsOn: machineLeaseStatusPeriods.startsOn,
+          endsOn: machineLeaseStatusPeriods.endsOn,
+          reason: machineLeaseStatusPeriods.reason,
+          createdBy: machineLeaseStatusPeriods.createdBy,
+          createdAt: machineLeaseStatusPeriods.createdAt,
+          creatorName: users.name,
+        })
+        .from(machineLeaseStatusPeriods)
+        .leftJoin(users, eq(users.id, machineLeaseStatusPeriods.createdBy))
+        .where(
+          and(
+            eq(machineLeaseStatusPeriods.machineId, input.machineId),
+            eq(machineLeaseStatusPeriods.projectId, input.projectId)
+          )
+        )
+        .orderBy(desc(machineLeaseStatusPeriods.startsOn), desc(machineLeaseStatusPeriods.id));
+      return rows.map(row => ({
+        ...row,
+        startsOn: String(row.startsOn),
+        endsOn: row.endsOn ? String(row.endsOn) : null,
+      }));
+    }),
+
+  setLeaseStatusPeriod: protectedProcedure
+    .input(machineLeaseStatusPeriodInput)
+    .mutation(async ({ ctx, input }) => {
+      const user = requireAuthenticatedUser(ctx);
+      const roles = await assertMachineryAccess(ctx);
+      await assertDepartmentBusinessAccess(ctx, "MACHINERY", "edit");
+      if (!canManageSettlement(roles))
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "仅机械负责人、项目负责人或财务岗位可以停止或暂停租金",
+        });
+      const { db } = await getScopedMachine(
+        ctx,
+        input.machineId,
+        input.projectId
+      );
+      const today = chinaBusinessDate(new Date());
+      if (input.startsOn < today)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "停止或暂停租金只能从今天或未来日期生效，历史月结不回写",
+        });
+      return db.transaction(async tx => {
+        const existing = await tx
+          .select()
+          .from(machineLeaseStatusPeriods)
+          .where(
+            and(
+              eq(machineLeaseStatusPeriods.machineId, input.machineId),
+              eq(machineLeaseStatusPeriods.projectId, input.projectId)
+            )
+          )
+          .for("update");
+        if (existing.some(row => row.status === "stopped"))
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "该机械租金已经停止，历史停止记录不可覆盖或再次启用",
+          });
+        if (
+          existing.some(
+            row =>
+              row.status === input.status &&
+              String(row.startsOn) === input.startsOn &&
+              String(row.endsOn ?? "") === String(input.endsOn ?? "")
+          )
+        )
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "相同的租金暂停/停止区间已经登记，请勿重复提交",
+          });
+        const [activeSettlement] = await tx
+          .select({ id: machinePaymentSettlements.id, period: machinePaymentSettlements.period })
+          .from(machinePaymentSettlements)
+          .where(
+            and(
+              eq(machinePaymentSettlements.machineId, input.machineId),
+              eq(machinePaymentSettlements.projectId, input.projectId),
+              ne(machinePaymentSettlements.status, "void"),
+              gte(machinePaymentSettlements.period, input.startsOn.slice(0, 7))
+            )
+          )
+          .limit(1);
+        if (activeSettlement)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `已有 ${activeSettlement.period} 月机械付款结算，不能新增会影响该期间的租金暂停或停止记录`,
+          });
+        await tx.insert(machineLeaseStatusPeriods).values({
+          machineId: input.machineId,
+          projectId: input.projectId,
+          status: input.status,
+          startsOn: toBusinessDate(input.startsOn),
+          endsOn: input.endsOn ? toBusinessDate(input.endsOn) : null,
+          reason: input.reason.trim(),
+          createdBy: user.id,
+        });
+        await tx.insert(auditLogs).values({
+          userId: user.id,
+          module: "machinery",
+          action: input.status === "paused" ? "pause_machine_lease" : "stop_machine_lease",
+          targetType: "machine_lease_status_period",
+          targetId: `${input.machineId}:${input.startsOn}`,
+          summary: `${input.status === "paused" ? "暂停机械租金" : "停止机械租金"}：${input.reason.trim()}`,
+        });
+        return { success: true };
+      });
     }),
 
   /** 司机加班列表为当前授权项目和自然月的全量安全业务字段，不返回账户或存储链接。 */
@@ -4069,7 +4284,7 @@ export const machineryRouter = router({
     const result = await Promise.all(
       ownedMachines.map(async machine => {
         const projectId = machine.projectId ?? -1;
-        const [costRows, activeRules, statementRows, paymentRows] =
+        const [costRows, activeRules, statementRows, paymentRows, leaseStatusRows] =
           await Promise.all([
             db
               .select()
@@ -4118,7 +4333,30 @@ export const machineryRouter = router({
               )
               .orderBy(desc(machinePaymentSettlements.period))
               .limit(24),
+            db
+              .select()
+              .from(machineLeaseStatusPeriods)
+              .where(
+                and(
+                  eq(machineLeaseStatusPeriods.machineId, machine.id),
+                  eq(machineLeaseStatusPeriods.projectId, projectId)
+                )
+              )
+              .orderBy(desc(machineLeaseStatusPeriods.startsOn)),
           ]);
+        const leaseStatusPeriods = leaseStatusRows.map(row => ({
+          status: row.status,
+          startsOn: machineLeaseDateText(row.startsOn),
+          endsOn: row.endsOn ? machineLeaseDateText(row.endsOn) : null,
+          reason: row.reason,
+        }));
+        const today = chinaBusinessDate(new Date());
+        const currentRange = getMonthRange(today.slice(0, 7));
+        const currentLeaseStatus = calculateMachineLeaseStatusSummary({
+          periodStart: formatChinaBusinessDate(currentRange.start),
+          periodEndExclusive: formatChinaBusinessDate(currentRange.endExclusive),
+          periods: leaseStatusPeriods,
+        });
         const expenses = costRows.map(row => ({
           id: row.id,
           costType: row.costType,
@@ -4251,6 +4489,8 @@ export const machineryRouter = router({
                 ) * 100
               ) / 100,
           },
+          leaseStatus: currentLeaseStatus,
+          leaseStatusPeriods,
           expenses,
           monthlyStatements,
           settlements,
@@ -4870,6 +5110,7 @@ export const machineryRouter = router({
         refuelRows,
         partsPurchaseRows,
         leaseRules,
+        leaseStatusRows,
       ] = await Promise.all([
         db
           .select()
@@ -4955,7 +5196,17 @@ export const machineryRouter = router({
             )
           )
           .orderBy(desc(machineLeaseRules.effectiveFrom)),
+        listMachineLeaseStatusPeriods(db, input.machineId, input.projectId, range),
       ]);
+      const leaseStatus = calculateMachineLeaseStatusSummary({
+        periodStart: formatChinaBusinessDate(range.start),
+        periodEndExclusive: formatChinaBusinessDate(range.endExclusive),
+        periods: leaseStatusRows.map(row => ({
+          status: row.status,
+          startsOn: machineLeaseDateText(row.startsOn),
+          endsOn: row.endsOn ? machineLeaseDateText(row.endsOn) : null,
+        })),
+      });
       const dayKey = (value: Date | string) => chinaBusinessDate(value);
       type DailyAggregate = {
         date: string;
@@ -5137,9 +5388,9 @@ export const machineryRouter = router({
             activeOperationDays,
             accruedRental:
               activeRule.billingType === "monthly"
-                ? Number(activeRule.rate)
+                ? roundMoney(Number(activeRule.rate) * leaseStatus.billableRatio)
                 : activeRule.billingType === "daily"
-                  ? roundMoney(Number(activeRule.rate) * activeOperationDays)
+                  ? roundMoney(Number(activeRule.rate) * leaseStatus.billableDays)
                   : null,
           }
         : null;
@@ -5151,6 +5402,7 @@ export const machineryRouter = router({
           model: machine.model,
         },
         period: input.period,
+        leaseStatus,
         monthly: monthlyStatements.map(item => ({
           ...item,
           totalOutput: Number(item.totalOutput),
@@ -5436,7 +5688,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           code: "BAD_REQUEST",
           message: "当前结算期间未找到生效的机械租赁/计价规则",
         });
-      const [costRows, maintenanceRows] = await Promise.all([
+      const [costRows, maintenanceRows, leaseStatusRows] = await Promise.all([
         db
           .select()
           .from(machineCostRecords)
@@ -5462,7 +5714,17 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
               lt(assetMaintenanceRecords.occurredAt, range.endExclusive)
             )
           ),
+        listMachineLeaseStatusPeriods(db, input.machineId, input.projectId, range),
       ]);
+      const leaseStatus = calculateMachineLeaseStatusSummary({
+        periodStart: formatChinaBusinessDate(range.start),
+        periodEndExclusive: formatChinaBusinessDate(range.endExclusive),
+        periods: leaseStatusRows.map(row => ({
+          status: row.status,
+          startsOn: machineLeaseDateText(row.startsOn),
+          endsOn: row.endsOn ? machineLeaseDateText(row.endsOn) : null,
+        })),
+      });
       const repairAmount =
         costRows
           .filter(item => item.costType === "repair")
@@ -5482,6 +5744,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
       const statement = calculateMonthlyMachineStatement({
         billingType: rule.billingType,
         rate: Number(rule.rate),
+        machineBillableRatio: leaseStatus.billableRatio,
         overtimeHourlyRate: Number(rule.overtimeHourlyRate),
         machineWorkDays: input.machineWorkDays,
         machineOvertimeHours: input.machineOvertimeHours,
@@ -5520,6 +5783,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           effectiveFrom: rule.effectiveFrom,
           effectiveTo: rule.effectiveTo,
         },
+        leaseStatus,
         statement,
         source: {
           costRecordCount: costRows.length,
@@ -6717,6 +6981,21 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           code: "BAD_REQUEST",
           message: "当前结算期间未找到生效的机械计价规则",
         });
+      const leaseStatusRows = await listMachineLeaseStatusPeriods(
+        db,
+        input.machineId,
+        input.projectId,
+        range
+      );
+      const leaseStatus = calculateMachineLeaseStatusSummary({
+        periodStart: formatChinaBusinessDate(range.start),
+        periodEndExclusive: formatChinaBusinessDate(range.endExclusive),
+        periods: leaseStatusRows.map(row => ({
+          status: row.status,
+          startsOn: machineLeaseDateText(row.startsOn),
+          endsOn: row.endsOn ? machineLeaseDateText(row.endsOn) : null,
+        })),
+      });
       const costs = await db
         .select()
         .from(machineCostRecords)
@@ -6749,8 +7028,14 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
       const overtimeAmount = sumByType("overtime");
       const leaseAmount =
         selectedRule.billingType === "monthly"
-          ? Number(selectedRule.rate)
-          : roundMoney(Number(selectedRule.rate) * input.leaseUsageUnits);
+          ? roundMoney(Number(selectedRule.rate) * leaseStatus.billableRatio)
+          : selectedRule.billingType === "daily"
+            ? roundMoney(Number(selectedRule.rate) * leaseStatus.billableDays)
+            : roundMoney(
+                Number(selectedRule.rate) *
+                  input.leaseUsageUnits *
+                  leaseStatus.billableRatio
+              );
       let settlement;
       try {
         settlement = calculateMachineSettlement({
@@ -6785,6 +7070,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           overtimeHourlyRate: Number(selectedRule.overtimeHourlyRate),
         },
         leaseUsageUnits: input.leaseUsageUnits,
+        leaseStatus,
         costRecordCount: costs.length,
         costBreakdown: {
           fuelAmount: roundMoney(fuelAmount),

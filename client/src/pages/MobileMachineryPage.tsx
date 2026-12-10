@@ -636,6 +636,20 @@ export default function MobileMachineryPage() {
       retry: false,
     }
   );
+  const leaseStatusPeriods = trpc.machinery.listLeaseStatusPeriods.useQuery(
+    detailInput,
+    {
+      enabled: isAuthenticated && Boolean(selectedProjectId) && Boolean(selectedMachineId),
+      retry: false,
+    }
+  );
+  const setLeaseStatusPeriod = trpc.machinery.setLeaseStatusPeriod.useMutation({
+    onSuccess: async () => {
+      toast.success("租金状态已保存");
+      await Promise.all([leaseStatusPeriods.refetch(), settlement.refetch(), machineAnalysis.refetch(), machines.refetch()]);
+    },
+    onError: error => toast.error(getUserFacingErrorMessage(error, "租金状态保存失败")),
+  });
   const paymentSettlements = trpc.machinery.listPaymentSettlements.useQuery(
     { projectId: selectedProjectId },
     {
@@ -1454,6 +1468,60 @@ export default function MobileMachineryPage() {
                     <p className="mt-1 text-[11px] text-[#638365]">
                       本机租金应付预览
                     </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-0 bg-[#fff4df] shadow-[0_6px_18px_rgba(71,42,30,.06)] sm:col-span-2">
+                  <CardContent className="p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[#7a4728]">租金状态</p>
+                        <p className="mt-1 text-xs text-[#8f684c]">
+                          {settlement.data?.leaseStatus?.fullyStopped
+                            ? "已停止计租"
+                            : settlement.data?.leaseStatus?.pausedDays
+                              ? `暂停 ${settlement.data.leaseStatus.pausedDays} 天 · 有效计租 ${settlement.data.leaseStatus.billableDays} 天`
+                              : "正常计租"}
+                        </p>
+                      </div>
+                      {!leaseStatusPeriods.data?.some(row => row.status === "stopped") ? (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={setLeaseStatusPeriod.isPending}
+                            onClick={() => {
+                              const startsOn = window.prompt("暂停开始日期（YYYY-MM-DD）", formatChinaDate(new Date()));
+                              if (!startsOn) return;
+                              const endsOn = window.prompt("恢复计租日期（YYYY-MM-DD）");
+                              if (!endsOn) return;
+                              const reason = window.prompt("暂停原因");
+                              if (!reason?.trim()) return toast.error("请填写暂停原因");
+                              setLeaseStatusPeriod.mutate({ machineId: selectedMachineId, projectId: selectedProjectId, status: "paused", startsOn, endsOn, reason: reason.trim() });
+                            }}
+                          >暂停作业</Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={setLeaseStatusPeriod.isPending}
+                            onClick={() => {
+                              if (!window.confirm("停止后从生效日起永久停止租金，确认继续？")) return;
+                              const startsOn = window.prompt("停止生效日期（YYYY-MM-DD）", formatChinaDate(new Date()));
+                              if (!startsOn) return;
+                              const reason = window.prompt("停止原因");
+                              if (!reason?.trim()) return toast.error("请填写停止原因");
+                              setLeaseStatusPeriod.mutate({ machineId: selectedMachineId, projectId: selectedProjectId, status: "stopped", startsOn, endsOn: null, reason: reason.trim() });
+                            }}
+                          >停止租金</Button>
+                        </div>
+                      ) : null}
+                    </div>
+                    {leaseStatusPeriods.data?.length ? (
+                      <div className="mt-2 space-y-1 text-xs text-[#7a4728]">
+                        {leaseStatusPeriods.data.map(row => (
+                          <p key={row.id}>{row.status === "paused" ? "暂停" : "停止"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason}</p>
+                        ))}
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               </section>
