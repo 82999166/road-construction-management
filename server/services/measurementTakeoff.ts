@@ -8,6 +8,7 @@ import * as s from "../../drizzle/schema";
 import { assertEvidenceImageSignature } from "../../shared/domain";
 import { BUSINESS_DOCUMENT_MODULES } from "../../shared/businessDocumentNumber";
 import { takeoffMeasurementRowSchema, type MeasurementTakeoffInput, type TakeoffAttachmentUploadInput } from "../../shared/measurementTakeoff";
+import { calculateTakeoffMethod, getTakeoffMethod } from "../../shared/measurementTakeoffCalculator";
 import { DEFAULT_EVIDENCE_WATERMARK_TEMPLATE, normalizeEvidenceWatermarkTemplate, WATERMARK_TEMPLATE_SETTING_KEY } from "../../shared/watermarkTemplate";
 import { assertDepartmentBusinessAccess, assertProjectInCurrentScope, getDepartmentModuleDataScope, getEffectiveRoleCodes, getRoleOperationPermissionDecision, getSuperAdminAccess, requireAuthenticatedUser } from "../access";
 import { createContext, type TrpcContext } from "../_core/context";
@@ -109,6 +110,13 @@ export async function saveMeasurementTakeoff(ctx: TrpcContext, input: Measuremen
       if (!claim || claim.projectId !== input.projectId) fail("NOT_FOUND", "未找到当前项目的关联计量申报");
       if (claim.status === "void") fail("CONFLICT", "已作废计量申报不可关联收方记录");
     }
+    const measurementRows = input.measurementRows?.map(row => {
+      if (!row.methodCode || !row.calculationConfirmed) return row;
+      const method = getTakeoffMethod(row.methodCode);
+      const calculated = method && row.formulaParams ? calculateTakeoffMethod(row.methodCode, row.formulaParams) : null;
+      if (calculated === null || Math.abs(calculated - row.quantity) > 0.000001) fail("BAD_REQUEST", `测量行“${row.item || "未命名"}”的自动计算结果已变化，请重新计算并确认`);
+      return row;
+    });
     const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
     const declaredAmount = roundMoney(input.quantity * input.unitPrice);
     const materialValues = input.materialCost !== undefined || input.materialCostSource !== undefined
@@ -118,7 +126,7 @@ export async function saveMeasurementTakeoff(ctx: TrpcContext, input: Measuremen
         }
       : {};
     // 保持原数量/单价/金额口径，新测量明细永不自动代入结算量。
-    const values = { projectId: input.projectId, measurementClaimId: input.measurementClaimId ?? null, workItem: input.workItem, workLocation: input.workLocation, unit: input.unit, quantity: String(input.quantity), unitPrice: String(roundMoney(input.unitPrice)), declaredAmount: String(declaredAmount), ...materialValues, takeoffDate: new Date(`${input.takeoffDate}T00:00:00.000Z`), ...(input.workDescription !== undefined ? { workDescription: input.workDescription } : {}), ...(input.measurementBasis !== undefined ? { measurementBasis: input.measurementBasis } : {}), ...(input.measurementRows !== undefined ? { measurementRows: input.measurementRows } : {}) };
+    const values = { projectId: input.projectId, measurementClaimId: input.measurementClaimId ?? null, workItem: input.workItem, workLocation: input.workLocation, unit: input.unit, quantity: String(input.quantity), unitPrice: String(roundMoney(input.unitPrice)), declaredAmount: String(declaredAmount), ...materialValues, takeoffDate: new Date(`${input.takeoffDate}T00:00:00.000Z`), ...(input.workDescription !== undefined ? { workDescription: input.workDescription } : {}), ...(input.measurementBasis !== undefined ? { measurementBasis: input.measurementBasis } : {}), ...(measurementRows !== undefined ? { measurementRows } : {}) };
     let takeoffId = input.id;
     if (current) {
       const result = await tx.update(s.measurementTakeoffRecords).set({ ...values, status: "draft", reviewNote: null }).where(and(eq(s.measurementTakeoffRecords.id, current.id), eq(s.measurementTakeoffRecords.projectId, input.projectId), eq(s.measurementTakeoffRecords.status, current.status)));

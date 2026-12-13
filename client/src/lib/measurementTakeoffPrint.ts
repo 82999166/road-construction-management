@@ -60,6 +60,12 @@ export type TakeoffMeasurementRow = {
   quantity: number;
   calculation: string;
   remarks: string;
+  methodCode?: string | null;
+  formulaParams?: Record<string, number>;
+  calculatedQuantity?: number | null;
+  formulaSnapshot?: string;
+  standardBasis?: string;
+  calculationConfirmed?: boolean;
 };
 
 export type TakeoffDetail = {
@@ -204,7 +210,7 @@ function measurementRowsHtml(detail: TakeoffDetail): string {
   if (rows.length === 0) return '<p class="takeoff-prose">未填写测量明细</p>';
   return `<table class="takeoff-rows" aria-label="测量原始明细"><colgroup>
     <col style="width:4%"><col style="width:10%"><col style="width:12%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:10%"><col style="width:20%"><col style="width:20%">
-    </colgroup><thead><tr>${["序号", "测量项目", "部位 / 里程", "原始长", "原始宽", "原始高", "数量 / 次数", `工程量（${unitText(detail.record.unit)}）`, "计算式（原文）", "备注"].map(label => `<th scope="col">${escapePrintHtml(label)}</th>`).join("")}</tr></thead><tbody>${rows.map((row, index) => `<tr data-measurement-row="${index + 1}">${[index + 1, row.item, row.location, row.length, row.width, row.height, row.count, row.quantity, row.calculation, row.remarks].map(value => `<td>${value == null ? "—" : text(value, "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    </colgroup><thead><tr>${["序号", "测量项目", "部位 / 里程", "原始长", "原始宽", "原始高", "数量 / 次数", `工程量（${unitText(detail.record.unit)}）`, "方法 / 公式 / 确认", "备注"].map(label => `<th scope="col">${escapePrintHtml(label)}</th>`).join("")}</tr></thead><tbody>${rows.map((row, index) => { const method = row.methodCode ? `方法：${row.methodCode}\n公式：${row.formulaSnapshot || "—"}\n自动结果：${row.calculatedQuantity ?? "—"}；${row.calculationConfirmed ? "已确认带入" : "未确认"}\n补充：${row.calculation || "—"}` : row.calculation; return `<tr data-measurement-row="${index + 1}">${[index + 1, row.item, row.location, row.length, row.width, row.height, row.count, row.quantity, method, row.remarks].map(value => `<td>${value == null ? "—" : text(value, "—")}</td>`).join("")}</tr>`; }).join("")}</tbody></table>`;
 }
 
 function evidenceHtml(detail: TakeoffDetail, allowBlob = false): string {
@@ -248,7 +254,7 @@ export function buildTakeoffPrintHtml(detail: TakeoffDetail, allowBlob = false):
     <h2>详细工作说明 / 收方内容</h2><div class="takeoff-prose">${text(record.workDescription)}</div>
     <h2>计量依据 / 测量依据</h2><div class="takeoff-prose">${text(record.measurementBasis)}</div>
     <h2>测量原始明细</h2>${measurementRowsHtml(detail)}
-    <p class="takeoff-note">各行工程量单位继承本单单位（${escapePrintHtml(unitText(record.unit))}）；原始尺寸为辅助记录，计算式按录入原文展示，不执行计算或自动替换本单工程量。</p>
+    <p class="takeoff-note">各行工程量单位继承本单单位（${escapePrintHtml(unitText(record.unit))}）；自动计算结果必须由录入人员明确确认后才写入明细工程量，本单工程量仍以服务端保存值和审核资料为准。常用方法仅作现场辅助，不替代合同、图纸及监理/业主计量规则。</p>
     <h2>申报工程量与费用核对</h2><table class="takeoff-totals" aria-label="服务端记录的工程量、申报金额和材料费用"><thead><tr><th scope="col">本单工程量</th><th scope="col">单位</th><th scope="col">业主单价（元 / 单位）</th><th scope="col">服务端申报金额（元）</th><th scope="col">材料费用（元）</th></tr></thead><tbody><tr><td>${text(record.quantity)}</td><td>${escapePrintHtml(unitText(record.unit))}</td><td>${text(record.unitPrice)}</td><td>${text(record.declaredAmount)}</td><td>${text(record.materialCost)}</td></tr></tbody></table>
     <p class="takeoff-note">工程量、业主单价、申报金额和材料费用均取服务端本单记录；材料费用为独立成本，不自动改变申报金额。本打印不重新计算金额，不将明细合计或照片替代审核、结算依据。</p>
     <h2>现场签认（手写空白栏）</h2><table class="takeoff-signatures" aria-label="待现场手写签名及日期"><tbody>${["测量人", "复核人", "项目负责人", "监理或业主代表"].map(role => `<tr><th scope="row" style="width:22%">${role}</th><td>签字：________________________</td><td style="width:34%">日期：______年____月____日</td></tr>`).join("")}</tbody></table>

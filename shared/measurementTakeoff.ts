@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { TAKEOFF_METHODS, type TakeoffMethodCode } from "./measurementTakeoffCalculator";
 
 const value = z.number().finite().nonnegative();
-/** 尺寸只记录原始观测；自由计算式不执行，工程量仍由父单显式填写。 */
+const methodCode = z.custom<TakeoffMethodCode>(value => typeof value === "string" && TAKEOFF_METHODS.some(method => method.code === value), "计量方法无效");
+const formulaParams = z.record(z.string().max(40), value).refine(value => Object.keys(value).length <= 12, "计算参数过多");
+/** 历史行仍可只有原始尺寸；新行可保存可审计的计算方法快照。 */
 export const takeoffMeasurementRowSchema = z.object({
   item: z.string().max(120),
   location: z.string().max(200),
@@ -12,6 +15,12 @@ export const takeoffMeasurementRowSchema = z.object({
   quantity: value,
   calculation: z.string().max(500),
   remarks: z.string().max(500),
+  methodCode: methodCode.nullable().optional(),
+  formulaParams: formulaParams.optional(),
+  calculatedQuantity: value.nullable().optional(),
+  formulaSnapshot: z.string().max(1000).optional(),
+  standardBasis: z.string().max(1000).optional(),
+  calculationConfirmed: z.boolean().optional(),
 }).strict();
 export type TakeoffMeasurementRow = z.infer<typeof takeoffMeasurementRowSchema>;
 

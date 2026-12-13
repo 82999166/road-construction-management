@@ -1,4 +1,5 @@
 import { toDeviceDateInput } from "@/lib/businessTime";
+import type { FormulaParams, TakeoffMethodCode } from "@shared/measurementTakeoffCalculator";
 
 export const TAKEOFF_UNITS = [
   { value: "m3", label: "立方米（m³）" }, { value: "m2", label: "平方米（m²）" },
@@ -14,6 +15,8 @@ export type TakeoffMaterialCostSource = (typeof TAKEOFF_MATERIAL_SOURCES)[number
 export type TakeoffMeasurementRow = {
   item: string; location: string; length: number | null; width: number | null;
   height: number | null; count: number | null; quantity: number; calculation: string; remarks: string;
+  methodCode?: TakeoffMethodCode | null; formulaParams?: FormulaParams; calculatedQuantity?: number | null;
+  formulaSnapshot?: string; standardBasis?: string; calculationConfirmed?: boolean;
 };
 export type TakeoffEvidence = {
   evidenceId: number; fileName: string; mimeType: string; url: string;
@@ -67,9 +70,12 @@ const finiteNonnegative = (v: unknown): v is number => typeof v === "number" && 
 export function validMeasurementRow(value: unknown): value is TakeoffMeasurementRow {
   if (!value || typeof value !== "object") return false;
   const r = value as Record<string, unknown>;
-  return ([ ["item", 120], ["location", 200], ["calculation", 500], ["remarks", 500] ] as const)
-    .every(([key, max]) => typeof r[key] === "string" && (r[key] as string).length <= max)
-    && (["length", "width", "height", "count"] as const).every(key => r[key] === null || finiteNonnegative(r[key]))
+  return ([ ["item", 120], ["location", 200], ["calculation", 500], ["remarks", 500], ["formulaSnapshot", 1000], ["standardBasis", 1000] ] as const)
+    .every(([key, max]) => r[key] === undefined || typeof r[key] === "string" && (r[key] as string).length <= max)
+    && (["length", "width", "height", "count", "calculatedQuantity"] as const).every(key => r[key] === null || r[key] === undefined || finiteNonnegative(r[key]))
+    && (r.methodCode === undefined || r.methodCode === null || typeof r.methodCode === "string")
+    && (r.formulaParams === undefined || Boolean(r.formulaParams && typeof r.formulaParams === "object" && !Array.isArray(r.formulaParams) && Object.values(r.formulaParams as Record<string, unknown>).every(finiteNonnegative)))
+    && (r.calculationConfirmed === undefined || typeof r.calculationConfirmed === "boolean")
     && finiteNonnegative(r.quantity);
 }
 /** 只白名单普通字段；不恢复附件ID、签名URL、业务关联或文件字节。 */
@@ -80,6 +86,7 @@ export function ordinaryTakeoffDraft(d: TakeoffDraft) {
     measurementRows: d.measurementRows?.map(row => ({
       item: row.item, position: row.location, length: row.length, width: row.width, height: row.height,
       count: row.count, quantity: row.quantity, calculation: row.calculation, remarks: row.remarks,
+      ...(row.methodCode ? { methodCode: row.methodCode, formulaParams: row.formulaParams ?? {}, calculatedQuantity: row.calculatedQuantity ?? null, formulaSnapshot: row.formulaSnapshot ?? "", standardBasis: row.standardBasis ?? "", calculationConfirmed: Boolean(row.calculationConfirmed) } : {}),
     })) ?? null };
 }
 export function restoreOrdinaryTakeoffDraft(value: unknown): Partial<TakeoffDraft> {
@@ -105,7 +112,7 @@ export function restoreOrdinaryTakeoffDraft(value: unknown): Partial<TakeoffDraf
     });
     if (rows.every(validMeasurementRow)) result.measurementRows = rows.map(r => ({ item: r.item, location: r.location,
       length: r.length, width: r.width, height: r.height, count: r.count, quantity: r.quantity,
-      calculation: r.calculation, remarks: r.remarks }));
+      calculation: r.calculation, remarks: r.remarks, ...(r.methodCode ? { methodCode: r.methodCode, formulaParams: r.formulaParams ?? {}, calculatedQuantity: r.calculatedQuantity ?? null, formulaSnapshot: r.formulaSnapshot ?? "", standardBasis: r.standardBasis ?? "", calculationConfirmed: Boolean(r.calculationConfirmed) } : {}) }));
   }
   return result;
 }
