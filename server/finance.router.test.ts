@@ -658,7 +658,7 @@ describe("采购、工程计量与财务 tRPC 路由", () => {
     vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MEASUREMENT_MANAGER"]);
     await expect(
       measurementRouter.createCaller(createAuthContext()).takeoffCapabilities({ projectId: 10 })
-    ).resolves.toMatchObject({ canSubmit: false, canReview: false, isAdminFallback: false });
+    ).resolves.toMatchObject({ canSubmit: false, canReview: true, isAdminFallback: true });
     await expect(
       measurementRouter.createCaller(createAuthContext()).saveTakeoff({
         projectId: 10,

@@ -24,6 +24,9 @@ export const measurementTakeoffInput = z.object({
   unit: z.enum(["m3", "m2", "m", "t", "piece", "set", "other"]),
   quantity: z.number().finite().gt(0, "工程量必须大于 0").max(999999999.999),
   unitPrice: z.number().finite().min(0).max(999999999999.99),
+  /** 材料费用是独立成本记录，不参与服务端申报金额复算；历史记录允许为空。 */
+  materialCostSource: z.enum(["self_purchase", "project_supplied"]).nullable().optional(),
+  materialCost: z.number().finite().min(0).max(999999999999.99).nullable().optional(),
   takeoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "收方日期格式应为 YYYY-MM-DD"),
   workDescription: z.string().max(10000).optional(),
   measurementBasis: z.string().max(2000).optional(),

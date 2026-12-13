@@ -967,45 +967,48 @@ function canSubmitTakeoff(roleCodes: readonly string[]) {
   );
 }
 
-function canReviewTakeoff(roleCodes: readonly string[]) {
-  return roleCodes.includes("ALL");
-}
-
-/** 收方复核权必须绑定到当前项目的指定人员；ALL 仅表示系统管理员兜底。 */
+/**
+ * 收方复核优先交给项目指定复核人；未配置时由具备计量/项目/财务复核权限的管理员处理，
+ * ALL 始终是系统管理员兜底。返回配置的复核人姓名，供提交人明确查看提交对象。
+ */
 async function canReviewProjectTakeoff(
   ctx: Parameters<typeof requireAuthenticatedUser>[0],
   projectId: number,
   roleCodes: readonly string[]
 ) {
-  if (roleCodes.includes("ALL")) return { allowed: true, reviewerName: null, isAdminFallback: true };
   const user = requireAuthenticatedUser(ctx);
   const db = await getDb();
   if (!db) return { allowed: false, reviewerName: null, isAdminFallback: false };
   const [project] = await db
-    .select({ reviewerId: projects.takeoffReviewerUserId, organizationId: projects.organizationId })
+    .select({ id: projects.id, reviewerId: projects.takeoffReviewerUserId, organizationId: projects.organizationId })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
-  if (!project?.reviewerId || project.reviewerId !== user.id) {
-    return { allowed: false, reviewerName: null, isAdminFallback: false };
+  if (!project) return { allowed: false, reviewerName: null, isAdminFallback: false };
+  const configuredReviewer = project.reviewerId
+    ? (await db.select({ name: users.name }).from(users).where(eq(users.id, project.reviewerId)).limit(1))[0]
+    : null;
+  const reviewerName = configuredReviewer?.name ?? null;
+  if (roleCodes.includes("ALL")) return { allowed: true, reviewerName, isAdminFallback: true };
+  if (project.reviewerId) {
+    if (project.reviewerId !== user.id) return { allowed: false, reviewerName, isAdminFallback: false };
+    const now = new Date();
+    const [assignment] = await db
+      .select({ roleCode: systemRoles.code })
+      .from(userRoleAssignments)
+      .innerJoin(systemRoles, eq(userRoleAssignments.roleId, systemRoles.id))
+      .where(and(
+        eq(userRoleAssignments.userId, user.id),
+        eq(userRoleAssignments.status, "active"),
+        inArray(systemRoles.code, ["PROJECT_MANAGER", "MEASUREMENT_MANAGER"]),
+        or(eq(userRoleAssignments.projectId, projectId), project.organizationId !== null ? eq(userRoleAssignments.organizationId, project.organizationId) : eq(userRoleAssignments.projectId, projectId)),
+        or(isNull(userRoleAssignments.validFrom), lte(userRoleAssignments.validFrom, now)),
+        or(isNull(userRoleAssignments.validTo), gte(userRoleAssignments.validTo, now)),
+      ))
+      .limit(1);
+    return { allowed: Boolean(assignment), reviewerName, isAdminFallback: false };
   }
-  const now = new Date();
-  const [assignment] = await db
-    .select({ roleCode: systemRoles.code })
-    .from(userRoleAssignments)
-    .innerJoin(systemRoles, eq(userRoleAssignments.roleId, systemRoles.id))
-    .where(and(
-      eq(userRoleAssignments.userId, user.id),
-      eq(userRoleAssignments.status, "active"),
-      inArray(systemRoles.code, ["PROJECT_MANAGER", "MEASUREMENT_MANAGER"]),
-      or(eq(userRoleAssignments.projectId, projectId), project.organizationId !== null ? eq(userRoleAssignments.organizationId, project.organizationId) : eq(userRoleAssignments.projectId, projectId)),
-      or(isNull(userRoleAssignments.validFrom), lte(userRoleAssignments.validFrom, now)),
-      or(isNull(userRoleAssignments.validTo), gte(userRoleAssignments.validTo, now)),
-    ))
-    .limit(1);
-  if (!assignment) return { allowed: false, reviewerName: null, isAdminFallback: false };
-  const [reviewer] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id)).limit(1);
-  return { allowed: true, reviewerName: reviewer?.name ?? null, isAdminFallback: false };
+  return { allowed: canReviewMeasurement(roleCodes), reviewerName: null, isAdminFallback: canReviewMeasurement(roleCodes) };
 }
 
 /** 已审核计量只能由会计、财务负责人或系统管理员结算确认。 */
@@ -4113,7 +4116,7 @@ export const measurementRouter = router({
         ["reviewing", "approved", "rejected", "locked"].includes(
           input.targetStatus
         ) &&
-        !canReviewTakeoff(roleCodes)
+        !(await canReviewProjectTakeoff(ctx, input.projectId, roleCodes)).allowed
       )
         throw new TRPCError({
           code: "FORBIDDEN",

@@ -17,6 +17,13 @@ describe("收方共享模型安全契约", () => {
     const cleared = takeoffSaveInput({ ...d, workDescription: "", measurementBasis: "", measurementRows: [] }, 7, 12, "hash", []);
     expect(cleared).toMatchObject({ workDescription: "", measurementBasis: "", measurementRows: [] });
   });
+  it("材料费用作为独立成本字段保存，来源只允许自购或项目部提供", () => {
+    const value = takeoffSaveInput({ ...draft(), materialCostSource: "project_supplied", materialCost: "321.45" }, 7, undefined, undefined, []);
+    expect(value).toMatchObject({ materialCostSource: "project_supplied", materialCost: 321.45 });
+    expect(restoreOrdinaryTakeoffDraft({ materialCostSource: "self_purchase", materialCost: "88.20" })).toMatchObject({ materialCostSource: "self_purchase", materialCost: "88.20" });
+    expect(restoreOrdinaryTakeoffDraft({ materialCostSource: "other", materialCost: "88" })).not.toHaveProperty("materialCostSource");
+    expect(() => takeoffSaveInput({ ...draft(), materialCost: "-1" }, 7, undefined, undefined, [])).toThrow("材料费用");
+  });
   it("辅助尺寸可空，零明细有效，自由计算式保持文本且不改结算量", () => {
     const row = { ...emptyMeasurementRow(), calculation: "2 * 3; alert('x')" };
     expect(validMeasurementRow(row)).toBe(true);

@@ -156,6 +156,15 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
     },
     onError: error => toast.error(getUserFacingErrorMessage(error, "租金状态保存失败")),
   });
+  const updateStoppedLeaseStatusPeriod = trpc.machinery.updateStoppedLeaseStatusPeriod
+    ? trpc.machinery.updateStoppedLeaseStatusPeriod.useMutation({
+        onSuccess: async () => {
+          toast.success("停租日期已修改");
+          await Promise.all([leaseStatusPeriods.refetch(), analysis.refetch(), machines.refetch()]);
+        },
+        onError: error => toast.error(getUserFacingErrorMessage(error, "停租日期修改失败")),
+      })
+    : { isPending: false, mutate: () => undefined };
   const statements = trpc.machinery.listMonthlyStatements.useQuery(
     { projectId, period },
     {
@@ -873,12 +882,76 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                   {leaseStatusPeriods.data?.length ? (
                     <div className="mt-2 space-y-1 text-xs text-amber-950">
                       {leaseStatusPeriods.data.map(row => (
-                        <p key={row.id}>
-                          {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason} · {row.creatorName || "系统用户"}
-                        </p>
+                        <div key={row.id} className="flex flex-wrap items-center gap-2">
+                          <span>
+                            {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason} · {row.creatorName || "系统用户"}
+                          </span>
+                          {row.status === "stopped" && capabilities.data?.canManageLeaseStatus ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={updateStoppedLeaseStatusPeriod.isPending}
+                              onClick={() => {
+                                const startsOn = window.prompt("新的停租生效日期（YYYY-MM-DD）", row.startsOn);
+                                if (!startsOn || startsOn === row.startsOn) return;
+                                if (!window.confirm(`确认将停租日期从 ${row.startsOn} 修改为 ${startsOn}？已结算月份不会允许修改。`)) return;
+                                updateStoppedLeaseStatusPeriod.mutate({ id: row.id, machineId: selected.id, projectId, startsOn });
+                              }}
+                            >修改停租日期</Button>
+                          ) : null}
+                        </div>
                       ))}
                     </div>
                   ) : null}
+                </div>
+                <div className="mt-3 rounded-lg border bg-card p-3 text-sm">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">租金详细账单</p>
+                      <p className="text-xs text-muted-foreground">
+                        起租日 {analysis.data?.leaseBilling?.startOn || "未配置"} · 截止 {analysis.data?.leaseBilling?.asOfOn || "—"}（北京时间当天）
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-semibold text-emerald-700">{machineryMoney(analysis.data?.leaseBilling?.totalAmount)}</p>
+                      <p className="text-xs text-muted-foreground">截至当天累计应计租金</p>
+                    </div>
+                  </div>
+                  {analysis.data?.leaseBilling?.startOn ? (
+                    <>
+                      <div className="mt-2 grid gap-2 text-xs sm:grid-cols-4">
+                        <span>自然日：{analysis.data.leaseBilling.totalDays} 天</span>
+                        <span>有效计租：{analysis.data.leaseBilling.billableDays} 天</span>
+                        <span>暂停：{analysis.data.leaseBilling.pausedDays} 天</span>
+                        <span>停止：{analysis.data.leaseBilling.stoppedDays} 天</span>
+                      </div>
+                      <div className="mt-3 max-h-72 overflow-auto rounded border">
+                        <table className="w-full min-w-[720px] text-xs">
+                          <thead className="sticky top-0 bg-muted">
+                            <tr>
+                              {['日期', '计价方式', '单价', '状态', '计租量', '当日租金'].map(label => (
+                                <th key={label} className="p-2 text-left">{label}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {analysis.data.leaseBilling.days.slice().reverse().map(day => (
+                              <tr key={day.date} className="border-t">
+                                <td className="p-2">{day.date}</td>
+                                <td className="p-2">{day.billingType === 'monthly' ? '月租' : day.billingType === 'daily' ? '日租' : day.billingType === 'hourly' ? '小时租' : day.billingType === 'shift' ? '台班' : '—'}</td>
+                                <td className="p-2">{day.rate ? machineryMoney(day.rate) : '—'}</td>
+                                <td className="p-2">{day.status === 'billable' ? '正常计租' : day.status === 'paused' ? '暂停' : day.status === 'stopped' ? '已停止' : '无计价规则'}</td>
+                                <td className="p-2">{day.billableUnits}</td>
+                                <td className="p-2 font-medium">{machineryMoney(day.amount)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted-foreground">尚未配置有效租金合同，暂时无法生成累计账单。</p>
+                  )}
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
                   {MACHINERY_COST_SCOPE_NOTE}

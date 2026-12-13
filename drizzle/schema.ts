@@ -3436,6 +3436,12 @@ export const measurementTakeoffRecords = mysqlTable(
       precision: 16,
       scale: 2,
     }).notNull(),
+    /** 独立材料成本记录；历史收方允许为空，不回填或改写历史业务数据。 */
+    materialCostSource: mysqlEnum("materialCostSource", [
+      "self_purchase",
+      "project_supplied",
+    ]),
+    materialCost: decimal("materialCost", { precision: 16, scale: 2 }),
     takeoffDate: date("takeoffDate").notNull(),
     status: mysqlEnum("status", [
       "draft",

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { preloadTakeoffPhoto, takeoffPhotoObjectUrl } from "@/lib/measurementTakeoffPrint";
 import type { TakeoffEvidence } from "@/lib/takeoffEditorModel";
 import { useEffect, useState } from "react";
-export const TAKEOFF_DIALOG_LAYOUT = "flex h-[min(90dvh,900px)] flex-col overflow-hidden sm:max-w-5xl xl:max-w-5xl data-[state=open]:animate-none data-[state=closed]:animate-none";
+export const TAKEOFF_DIALOG_LAYOUT = "flex h-[min(90dvh,900px)] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] min-w-0 flex-col overflow-hidden sm:w-[calc(100vw-3rem)] sm:max-w-5xl xl:max-w-5xl data-[state=open]:animate-none data-[state=closed]:animate-none";
 export function TakeoffPhotoGallery({ photos, cacheNamespace }: { photos: Pick<TakeoffEvidence, "evidenceId" | "url" | "fileName" | "description" | "mimeType">[]; cacheNamespace?: string }) {
   const [active, setActive] = useState<(typeof photos)[number] | null>(null);
   const [failed, setFailed] = useState(false);

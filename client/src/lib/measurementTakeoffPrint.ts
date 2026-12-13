@@ -74,6 +74,8 @@ export type TakeoffDetail = {
     quantity: number | string | null;
     unitPrice: number | string | null;
     declaredAmount: number | string | null;
+    materialCostSource?: "self_purchase" | "project_supplied" | null;
+    materialCost?: number | string | null;
     takeoffDate: Date | string | null;
     status: string | null;
     submittedBy?: number | null;
@@ -115,6 +117,7 @@ const STATUS_LABELS: Record<string, string> = {
 const UNIT_LABELS: Record<string, string> = {
   m3: "m³", m2: "m²", m: "m", t: "t", piece: "件", set: "套", other: "其他",
 };
+const MATERIAL_SOURCE_LABELS: Record<string, string> = { self_purchase: "自购", project_supplied: "项目部提供" };
 
 // 210 × 297mm A4，12mm 页边距内保留 184mm 安全宽度。只作用于此独立文档。
 // 不设置整张表、正文、附件组或长图注的固定高度 / 不分页 / overflow:hidden。
@@ -232,6 +235,7 @@ export function buildTakeoffPrintHtml(detail: TakeoffDetail, allowBlob = false):
     ["项目", detail.project.name, "正式单号（统一编号）", record.takeoffNo],
     ["收方日期", dateText(record.takeoffDate, true), "记录状态", statusText(record.status)],
     ["工程名称 / 工程部位", record.workItem, "里程 / 位置", record.workLocation],
+    ["材料费用来源", record.materialCostSource ? MATERIAL_SOURCE_LABELS[record.materialCostSource] ?? record.materialCostSource : null, "材料费用（元）", record.materialCost],
     ["录入人员（系统记录）", detail.submittedByName, "复核人员（系统记录）", detail.reviewedByName],
   ];
   const disclaimer = record.status === "draft"
@@ -245,8 +249,8 @@ export function buildTakeoffPrintHtml(detail: TakeoffDetail, allowBlob = false):
     <h2>计量依据 / 测量依据</h2><div class="takeoff-prose">${text(record.measurementBasis)}</div>
     <h2>测量原始明细</h2>${measurementRowsHtml(detail)}
     <p class="takeoff-note">各行工程量单位继承本单单位（${escapePrintHtml(unitText(record.unit))}）；原始尺寸为辅助记录，计算式按录入原文展示，不执行计算或自动替换本单工程量。</p>
-    <h2>申报工程量与金额核对</h2><table class="takeoff-totals" aria-label="服务端记录的工程量与申报金额"><thead><tr><th scope="col">本单工程量</th><th scope="col">单位</th><th scope="col">业主单价（元 / 单位）</th><th scope="col">服务端申报金额（元）</th></tr></thead><tbody><tr><td>${text(record.quantity)}</td><td>${escapePrintHtml(unitText(record.unit))}</td><td>${text(record.unitPrice)}</td><td>${text(record.declaredAmount)}</td></tr></tbody></table>
-    <p class="takeoff-note">工程量、业主单价和申报金额均取服务端本单记录；本打印不重新计算金额，不将明细合计或照片替代审核、结算依据。</p>
+    <h2>申报工程量与费用核对</h2><table class="takeoff-totals" aria-label="服务端记录的工程量、申报金额和材料费用"><thead><tr><th scope="col">本单工程量</th><th scope="col">单位</th><th scope="col">业主单价（元 / 单位）</th><th scope="col">服务端申报金额（元）</th><th scope="col">材料费用（元）</th></tr></thead><tbody><tr><td>${text(record.quantity)}</td><td>${escapePrintHtml(unitText(record.unit))}</td><td>${text(record.unitPrice)}</td><td>${text(record.declaredAmount)}</td><td>${text(record.materialCost)}</td></tr></tbody></table>
+    <p class="takeoff-note">工程量、业主单价、申报金额和材料费用均取服务端本单记录；材料费用为独立成本，不自动改变申报金额。本打印不重新计算金额，不将明细合计或照片替代审核、结算依据。</p>
     <h2>现场签认（手写空白栏）</h2><table class="takeoff-signatures" aria-label="待现场手写签名及日期"><tbody>${["测量人", "复核人", "项目负责人", "监理或业主代表"].map(role => `<tr><th scope="row" style="width:22%">${role}</th><td>签字：________________________</td><td style="width:34%">日期：______年____月____日</td></tr>`).join("")}</tbody></table>
     <p class="takeoff-note">本表为项目部业务记录表，不声称国家统一法定表式；特定业主的表式与签认要求以合同约定为准。照片在独立附件页完整列示，图内水印保留原样。</p></section>${evidenceHtml(detail, allowBlob)}</main>`;
 }

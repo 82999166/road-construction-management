@@ -111,8 +111,14 @@ export async function saveMeasurementTakeoff(ctx: TrpcContext, input: Measuremen
     }
     const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
     const declaredAmount = roundMoney(input.quantity * input.unitPrice);
+    const materialValues = input.materialCost !== undefined || input.materialCostSource !== undefined
+      ? {
+          materialCost: input.materialCost == null ? null : String(roundMoney(input.materialCost)),
+          materialCostSource: input.materialCostSource ?? null,
+        }
+      : {};
     // 保持原数量/单价/金额口径，新测量明细永不自动代入结算量。
-    const values = { projectId: input.projectId, measurementClaimId: input.measurementClaimId ?? null, workItem: input.workItem, workLocation: input.workLocation, unit: input.unit, quantity: String(input.quantity), unitPrice: String(roundMoney(input.unitPrice)), declaredAmount: String(declaredAmount), takeoffDate: new Date(`${input.takeoffDate}T00:00:00.000Z`), ...(input.workDescription !== undefined ? { workDescription: input.workDescription } : {}), ...(input.measurementBasis !== undefined ? { measurementBasis: input.measurementBasis } : {}), ...(input.measurementRows !== undefined ? { measurementRows: input.measurementRows } : {}) };
+    const values = { projectId: input.projectId, measurementClaimId: input.measurementClaimId ?? null, workItem: input.workItem, workLocation: input.workLocation, unit: input.unit, quantity: String(input.quantity), unitPrice: String(roundMoney(input.unitPrice)), declaredAmount: String(declaredAmount), ...materialValues, takeoffDate: new Date(`${input.takeoffDate}T00:00:00.000Z`), ...(input.workDescription !== undefined ? { workDescription: input.workDescription } : {}), ...(input.measurementBasis !== undefined ? { measurementBasis: input.measurementBasis } : {}), ...(input.measurementRows !== undefined ? { measurementRows: input.measurementRows } : {}) };
     let takeoffId = input.id;
     if (current) {
       const result = await tx.update(s.measurementTakeoffRecords).set({ ...values, status: "draft", reviewNote: null }).where(and(eq(s.measurementTakeoffRecords.id, current.id), eq(s.measurementTakeoffRecords.projectId, input.projectId), eq(s.measurementTakeoffRecords.status, current.status)));

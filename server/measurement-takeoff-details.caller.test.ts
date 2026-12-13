@@ -126,6 +126,16 @@ describe("收方详情真实caller / SQLite谓词 / 真实保护helpers", () => 
     expect(retry.takeoffId).toBe(50);
     expect(db.rows(s.measurementTakeoffEvidences)).toHaveLength(2);
   });
+  it("材料费用独立保存，申报金额仍只按工程量乘业主单价复算，详情和审计可读", async () => {
+    const input = { ...baseInput, materialCostSource: "project_supplied" as const, materialCost: 321.45, documentRequestKey: "material-cost" };
+    const saved = await caller().saveTakeoff(input);
+    const record = db.rows(s.measurementTakeoffRecords)[0];
+    expect(record).toMatchObject({ materialCostSource: "project_supplied", materialCost: "321.45", declaredAmount: "2350" });
+    const detail = await caller().getTakeoffDetail({ projectId: 10, id: saved.takeoffId });
+    expect(detail.record).toMatchObject({ materialCostSource: "project_supplied", materialCost: "321.45", declaredAmount: "2350" });
+    expect(db.rows(s.auditLogs).find(item => item.action === "create_takeoff")?.afterJson).toContain("materialCost");
+    await expect(caller().saveTakeoff({ ...baseInput, materialCost: -1 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
   it("省略新字段保留、显式空串空数组清空，附件空数组只新增语义且不删原图/旧号", async () => {
     oldRecord({ workDescription: "原详细", measurementBasis: "原依据", measurementRows: [row] }); evidence(); db.seed(s.measurementTakeoffEvidences, { takeoffId: 50, evidenceId: 20, linkedBy: 7 });
     const old = await caller().getTakeoffDetail({ projectId: 10, id: 50 });

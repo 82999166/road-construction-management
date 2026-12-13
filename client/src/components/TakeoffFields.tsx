@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { TAKEOFF_UNITS, emptyMeasurementRow, type TakeoffDraft, type TakeoffMeasurementRow } from "@/lib/takeoffEditorModel";
+import { TAKEOFF_MATERIAL_SOURCES, TAKEOFF_UNITS, emptyMeasurementRow, type TakeoffDraft, type TakeoffMeasurementRow } from "@/lib/takeoffEditorModel";
 import type { ReactNode } from "react";
 
 export function TakeoffSection({ title, children }: { title: string; children: ReactNode }) {
@@ -19,7 +19,7 @@ export function TakeoffFields({ draft, onChange, projectName, claims = [], disab
   const base = "mt-1 min-w-0 w-full";
   return <fieldset disabled={disabled} className="min-w-0 space-y-3">
     <TakeoffSection title="基本信息">
-      <div className="grid min-w-0 grid-cols-2 gap-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="min-w-0"><Label htmlFor="takeoff-project">当前项目</Label><Input id="takeoff-project" className={base} value={projectName} disabled /></div>
         <div className="min-w-0"><Label htmlFor="takeoff-date">收方日期</Label><Input id="takeoff-date" className={base} type="date" value={draft.takeoffDate} onChange={e => change("takeoffDate", e.target.value)} /></div>
         <div className="col-span-2 min-w-0"><Label htmlFor="takeoff-claim">关联计量申报（可选）</Label><select id="takeoff-claim" className={`${base} h-9 rounded-md border bg-background px-2 text-sm`} value={draft.measurementClaimId} onChange={e => change("measurementClaimId", e.target.value)}><option value="">暂不关联计量申报</option>{draft.measurementClaimId && !claims.some(c => String(c.id) === draft.measurementClaimId) ? <option value={draft.measurementClaimId}>已关联申报 #{draft.measurementClaimId}</option> : null}{claims.map(c => <option key={c.id} value={c.id}>{c.claimNo}</option>)}</select></div>
@@ -31,6 +31,13 @@ export function TakeoffFields({ draft, onChange, projectName, claims = [], disab
         <div className="min-w-0 rounded-lg bg-muted p-2 text-xs"><p>收方申报金额（服务端复算）</p><p className="mt-1 break-all font-semibold">¥{Number.isFinite(Number(draft.quantity) * Number(draft.unitPrice)) ? (Number(draft.quantity) * Number(draft.unitPrice)).toLocaleString("zh-CN", { maximumFractionDigits: 2 }) : "—"}</p></div>
       </div>
     </TakeoffSection>
+    <TakeoffSection title="材料费用">
+      <p className="text-xs leading-5 text-muted-foreground">材料费用为本单独立成本记录，仅用于成本核算，不会自动增加或减少收方申报金额。</p>
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="min-w-0"><Label htmlFor="takeoff-material-source">材料费用来源</Label><select id="takeoff-material-source" className={`${base} h-10 rounded-md border bg-background px-3 text-sm`} value={draft.materialCostSource ?? ""} onChange={e => change("materialCostSource", (TAKEOFF_MATERIAL_SOURCES.find(source => source.value === e.target.value)?.value ?? null))}><option value="">历史未填写 / 暂不记录</option>{TAKEOFF_MATERIAL_SOURCES.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}</select></div>
+        <div className="min-w-0"><Label htmlFor="takeoff-material-cost">材料费用（元）</Label><Input id="takeoff-material-cost" className={base} type="number" inputMode="decimal" min="0" step="0.01" value={draft.materialCost} placeholder="没有材料费用可留空" onChange={e => change("materialCost", e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">金额按两位小数保存</p></div>
+      </div>
+    </TakeoffSection>
     <TakeoffSection title="工程说明">
       <div><Label htmlFor="takeoff-description">详细项目说明</Label>{draft.workDescription === null ? <p className="text-xs text-muted-foreground">历史未填写；未改动时保留原空值</p> : null}<Textarea id="takeoff-description" className={base} rows={4} maxLength={10000} value={draft.workDescription ?? ""} placeholder="填写施工内容、工艺、规格、范围及现场情况" onChange={e => change("workDescription", e.target.value)} /></div>
       <div><Label htmlFor="takeoff-basis">计量依据</Label>{draft.measurementBasis === null ? <p className="text-xs text-muted-foreground">历史未填写</p> : null}<Textarea id="takeoff-basis" className={base} rows={2} maxLength={2000} value={draft.measurementBasis ?? ""} placeholder="图纸、合同清单、测量方式或现场确认依据" onChange={e => change("measurementBasis", e.target.value)} /></div>
@@ -40,7 +47,7 @@ export function TakeoffFields({ draft, onChange, projectName, claims = [], disab
       {draft.measurementRows === null ? <p className="text-xs text-muted-foreground">历史未填写</p> : null}
       {rows.map((row, index) => <div key={index} className="min-w-0 space-y-2 rounded-lg border bg-background p-3" data-measurement-row>
         <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold">测量行 {index + 1}</h4><Button type="button" size="sm" variant="ghost" onClick={() => change("measurementRows", rows.filter((_, i) => i !== index))}>移除测量行</Button></div>
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0"><Label htmlFor={`row-${index}-item`}>分项</Label><Input id={`row-${index}-item`} className={base} maxLength={120} value={row.item} onChange={e => updateRow(index, "item", e.target.value)} /></div>
           <div className="min-w-0"><Label htmlFor={`row-${index}-location`}>位置</Label><Input id={`row-${index}-location`} className={base} maxLength={200} value={row.location} onChange={e => updateRow(index, "location", e.target.value)} /></div>
           {([["length", "长"], ["width", "宽"], ["height", "高 / 厚"], ["count", "次数 / 数量"], ["quantity", `明细工程量 (${draft.unit})`]] as const).map(([key, label]) => <div key={key} className="min-w-0"><Label htmlFor={`row-${index}-${key}`}>{label}</Label><Input id={`row-${index}-${key}`} className={base} type="number" inputMode="decimal" min="0" step="any" value={row[key] === null || !Number.isFinite(row[key]) ? "" : row[key]} onChange={e => updateRow(index, key, e.target.value === "" && key !== "quantity" ? null : e.target.value === "" ? Number.NaN : Number(e.target.value))} /></div>)}

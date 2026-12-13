@@ -249,6 +249,10 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
    * 原语已用左右 inset 和 dvh 固定窗口；这里处理表单子项的最小宽度与窄屏降列。 */
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"] {
+    width: calc(100vw - 1.5rem) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+    min-width: 0 !important;
+    overflow-x: hidden;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 

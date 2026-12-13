@@ -25,7 +25,8 @@ describe("项目部收方真实入口接线", () => {
     expect(mobile).toContain("<TakeoffDetailDialog"); expect(mobile).toContain("autoPrint: true");
     expect(mobile).toContain("{ projectId: selectedProjectId }");
     expect(mobile).toContain("takeoffCapabilities.data?.canSubmit"); expect(mobile).toContain("takeoffCapabilities.data?.canReview");
-    expect(mobile).toContain("项目指定复核人复核、审核并锁定；管理员兜底");
+    expect(mobile).toContain("提交后由项目指定复核人");
+    expect(mobile).toContain("删除/作废");
     expect(mobile).not.toContain("function submitTakeoff()");
   });
   it("手机原有submit/review/锁定和草稿退出安全不删除，图片独立拍照/相册", () => {
