@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 const raw = readFileSync(new URL("./AdminPage.tsx", import.meta.url), "utf8");
+const navigation = readFileSync(
+  new URL("../components/BusinessWorkspaceNavigation.tsx", import.meta.url),
+  "utf8"
+);
 const normalized = raw.replace(/\s+/g, " ");
 const file = ts.createSourceFile(
   "AdminPage.tsx",
@@ -56,6 +60,22 @@ describe("柴油四栏目独立业务工作区", () => {
         )
       ).toBe(true);
     }
+  });
+  it("柴油顶部导航复用机械管理同款容器、尺寸和切换保护", () => {
+    expect(normalized).toContain("<DieselWorkspaceNavigation");
+    expect(normalized).toContain('label="柴油工作区栏目"');
+    expect(normalized).toContain(
+      "disabled={dieselRefuelDialogOpen || dieselPriceDialogOpen}"
+    );
+    expect(normalized).toContain("setDieselPrintOpen(false)");
+    expect(navigation).toContain(
+      "grid w-full min-w-0 grid-cols-2 gap-1.5 rounded-xl border"
+    );
+    expect(navigation).toContain("lg:grid-cols-4");
+    expect(navigation).toContain("min-h-11");
+    expect(navigation).toContain(
+      "border-primary/25 bg-background text-primary shadow-sm"
+    );
   });
   it("全项目账本、发票、封账和财税面板只在财务显示", () => {
     for (const label of ["收支账本", "发票管理", "日结封存", "财税交接"]) {

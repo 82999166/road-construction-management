@@ -87,7 +87,10 @@ import { summarizeDieselLedgerRecords } from "@/lib/dieselLedgerSummary";
 import type { DieselPrintRecord } from "@/components/DieselRefuelPrintDialog";
 import type { LaborWorkspaceRenderState } from "@/components/LaborWorkspaceLoader";
 import type { TransportLedgerFilter } from "@/components/TransportTripLedger";
-import { BusinessWorkspaceNavigation as TransportWorkspaceNavigation } from "@/components/BusinessWorkspaceNavigation";
+import {
+  BusinessWorkspaceNavigation as DieselWorkspaceNavigation,
+  BusinessWorkspaceNavigation as TransportWorkspaceNavigation,
+} from "@/components/BusinessWorkspaceNavigation";
 import { FinanceRetainedPanel as TransportRetainedPanel } from "@/components/FinanceWorkspaceNavigation";
 import {
   TRANSPORT_WORKSPACE_TABS,
@@ -18824,24 +18827,22 @@ export default function AdminPage({
               </Dialog>
             ) : null}
             <FinanceRetainedPanel active={isDiesel} label="柴油管理">
-              <Tabs
+              <DieselWorkspaceNavigation
+                label="柴油工作区栏目"
                 value={dieselTab}
+                disabled={dieselRefuelDialogOpen || dieselPriceDialogOpen}
                 onValueChange={value => {
                   if (dieselRefuelDialogOpen || dieselPriceDialogOpen) return;
-                  setDieselTab(value as typeof dieselTab);
+                  setDieselTab(value);
                   setDieselPrintOpen(false);
                 }}
-              >
-                <TabsList
-                  aria-label="柴油工作区栏目"
-                  className="grid h-auto w-full grid-cols-2 gap-2 bg-muted/40 p-2 lg:grid-cols-4"
-                >
-                  <TabsTrigger value="ledger">加油台账</TabsTrigger>
-                  <TabsTrigger value="prices">油价与预警</TabsTrigger>
-                  <TabsTrigger value="suppliers">供应商对账</TabsTrigger>
-                  <TabsTrigger value="receipts">柴油票据</TabsTrigger>
-                </TabsList>
-              </Tabs>
+                tabs={[
+                  { value: "ledger", label: "加油台账" },
+                  { value: "prices", label: "油价与预警" },
+                  { value: "suppliers", label: "供应商对账" },
+                  { value: "receipts", label: "柴油票据" },
+                ]}
+              />
               <Card className="border-[#d8e3e0] shadow-sm">
                 <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
                   <div>
