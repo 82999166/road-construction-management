@@ -15,7 +15,7 @@ vi.mock("./services/businessNotifier", () => ({ notifyOfficialAccountBusinessEve
 vi.mock("./_core/sdk", () => ({ sdk: { authenticateRequest: async () => state.user } }));
 vi.mock("./_core/env", () => ({ ENV: { get selfHostStorageDir() { return state.root; }, cookieSecret: "isolated-takeoff-test" } }));
 import { router } from "./_core/trpc";
-import { measurementRouter } from "./routers/finance";
+import { getTakeoffInfrastructureErrorMessage, measurementRouter } from "./routers/finance";
 import { registerTakeoffAttachmentPreview, takeoffVersion } from "./services/measurementTakeoff";
 import { assertEvidenceImageSignature } from "../shared/domain";
 const mounted = router({ measurement: measurementRouter });
@@ -356,5 +356,18 @@ describe("补充真实条件写与历史保留边界", () => {
   it("版本hash覆盖展示caption/时间/MIME与图片字节长度变化", async () => {
     oldRecord(); evidence(); const record = db.rows(s.measurementTakeoffRecords)[0], image = db.rows(s.evidenceRecords)[0], original = takeoffVersion(record, 0, [image]);
     for (const patch of [{ watermarkJson: JSON.stringify({ description: "caption已改" }) }, { capturedAt: new Date(fixed.getTime() + 1) }, { mimeType: "image/jpeg" }, { contentBytes: png.length + 1 }]) expect(takeoffVersion(record, 0, [{ ...image, ...patch }])).not.toBe(original);
+  });
+});
+
+describe("收方保存基础设施错误安全提示", () => {
+  it("缺列错误转换为可操作中文且不暴露SQL", () => {
+    expect(getTakeoffInfrastructureErrorMessage({ errno: 1054, sqlState: "42S22", message: "Failed query: insert ..." })).toBe("收方保存失败：正式数据库结构未同步，请联系系统管理员执行收方字段迁移后重试。");
+  });
+  it("数据库连接故障转换为保留输入的安全提示", () => {
+    expect(getTakeoffInfrastructureErrorMessage({ code: "ECONNREFUSED" })).toContain("数据库服务暂时不可用");
+    expect(getTakeoffInfrastructureErrorMessage({ cause: { code: "PROTOCOL_CONNECTION_LOST" } })).toContain("已填写内容和已上传图片仍会保留");
+  });
+  it("未知业务异常不被错误归类", () => {
+    expect(getTakeoffInfrastructureErrorMessage({ code: "UNKNOWN", message: "内部失败" })).toBeNull();
   });
 });

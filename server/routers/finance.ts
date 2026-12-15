@@ -3971,6 +3971,23 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
     }),
 });
 
+/** 收方保存的基础设施错误只转换为安全、可操作的中文说明，不向客户端透传SQL或连接细节。 */
+export function getTakeoffInfrastructureErrorMessage(error: unknown) {
+  const value = error as {
+    code?: unknown;
+    errno?: unknown;
+    sqlState?: unknown;
+    cause?: { code?: unknown; errno?: unknown; sqlState?: unknown };
+  };
+  const nested = value.cause;
+  const code = typeof value.code === "string" ? value.code : typeof nested?.code === "string" ? nested.code : "";
+  const errno = value.errno ?? nested?.errno;
+  const sqlState = typeof value.sqlState === "string" ? value.sqlState : typeof nested?.sqlState === "string" ? nested.sqlState : "";
+  if (String(errno) === "1054" && sqlState === "42S22") return "收方保存失败：正式数据库结构未同步，请联系系统管理员执行收方字段迁移后重试。";
+  if (["ECONNREFUSED", "PROTOCOL_CONNECTION_LOST", "ETIMEDOUT", "ER_CON_COUNT_ERROR"].includes(code) || ["ECONNREFUSED", "PROTOCOL_CONNECTION_LOST", "ETIMEDOUT"].includes(String(errno))) return "收方保存失败：数据库服务暂时不可用，请稍后重试；已填写内容和已上传图片仍会保留。";
+  return null;
+}
+
 /** 工程计量主张、会计审核、收入确认和回款登记。 */
 export const measurementRouter = router({
   projectOptions: protectedProcedure.query(async ({ ctx }) => {
@@ -4053,6 +4070,8 @@ export const measurementRouter = router({
           errorName: error instanceof Error ? error.name : typeof error,
           errorMessage: typeof cause.message === "string" ? cause.message.slice(0, 300) : typeof nested?.message === "string" ? nested.message.slice(0, 300) : null,
         });
+        const safeMessage = getTakeoffInfrastructureErrorMessage(error);
+        if (safeMessage) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: safeMessage, cause: error });
         throw error;
       }
     }),
