@@ -3396,6 +3396,9 @@ export default function AdminPage({
         isTransport &&
         hasBusinessWorkspaceProject &&
         ["ledger", "review"].includes(transportWorkspaceTab),
+      staleTime: 15_000,
+      refetchOnWindowFocus: false,
+      retry: false,
     }
   );
   const focusedTransportTrips = useMemo(() => filterFocusedTrips(transportTrips.data ?? [], onsiteFocus?.projectId === workspaceProjectId ? onsiteFocus : null), [transportTrips.data, onsiteFocus, workspaceProjectId]);

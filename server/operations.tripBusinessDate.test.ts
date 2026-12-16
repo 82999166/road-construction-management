@@ -11,7 +11,8 @@ describe("运输台账中国业务日期", () => {
     const listTrips = source.slice(source.indexOf("listTrips: protectedProcedure"), source.indexOf("batchVerifyTrips: protectedProcedure"));
     expect(listTrips).toContain("getChinaBusinessDateRange(input.date)");
     expect(listTrips).not.toContain("toBusinessDate(input.date)");
-    expect(source).toContain("formatChinaBusinessDate(new Date(trip.startAt))");
     expect(source).toContain("getChinaBusinessDateRange(input.date)");
+    expect(source).toContain("getChinaBusinessDateRange(input.dateFrom)");
+    expect(source).toContain("getChinaBusinessDateRange(monthStart)");
   });
 });

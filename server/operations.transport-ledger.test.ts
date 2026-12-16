@@ -26,21 +26,12 @@ describe("运输趟次完整台账服务端投影", () => {
         .replace(/\s+/g, "")
         .replace(/,([})\]])/g, "$1")
     );
-    expect(source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")).toContain(
-      "if (vehicleId) rows = rows.filter"
-        .replace(/\s+/g, "")
-        .replace(/,([})\]])/g, "$1")
-    );
-    expect(source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")).toContain(
-      "if (status) rows = rows.filter"
-        .replace(/\s+/g, "")
-        .replace(/,([})\]])/g, "$1")
-    );
-    expect(source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")).toContain(
-      "formatChinaBusinessDate(new Date(trip.startAt)).slice(0, 7) === month"
-        .replace(/\s+/g, "")
-        .replace(/,([})\]])/g, "$1")
-    );
+    expect(source).toContain("eq(transportTrips.vehicleId, input.vehicleId)");
+    expect(source).toContain("eq(transportTrips.status, input.status)");
+    expect(source).toContain("gte(transportTrips.startAt, getChinaBusinessDateRange(monthStart).start)");
+    expect(source).not.toContain("if (vehicleId) rows = rows.filter");
+    expect(source).not.toContain("if (status) rows = rows.filter");
+    expect(source).not.toContain("formatChinaBusinessDate(new Date(trip.startAt)).slice(0, 7) === month");
     expect(
       source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")
     ).not.toContain(

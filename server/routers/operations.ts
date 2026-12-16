@@ -14,6 +14,7 @@ import {
   ne,
   or,
   sql,
+  getTableColumns,
 } from "drizzle-orm";
 import { createHash, randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -10474,62 +10475,6 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
       await assertProjectInCurrentScope(ctx, input.projectId);
       const db = businessDocumentCreationDatabase() ?? await getDb();
       if (!db) return [];
-      const predicates = [eq(transportTrips.projectId, input.projectId)];
-      if (input.date) {
-        const { start, end } = getChinaBusinessDateRange(input.date);
-        predicates.push(
-          gte(transportTrips.startAt, start),
-          lt(transportTrips.startAt, end)
-        );
-      }
-      let rows = await db
-        .select()
-        .from(transportTrips)
-        .where(and(...predicates))
-        .orderBy(desc(transportTrips.startAt));
-      const { month, dateFrom, dateTo, vehicleId, status, routePresetId } =
-        input;
-      if (dateFrom) {
-        const { start } = getChinaBusinessDateRange(dateFrom);
-        rows = rows.filter(trip => new Date(trip.startAt) >= start);
-      }
-      if (dateTo) {
-        const { end } = getChinaBusinessDateRange(dateTo);
-        rows = rows.filter(trip => new Date(trip.startAt) < end);
-      }
-      if (month)
-        rows = rows.filter(
-          trip =>
-            formatChinaBusinessDate(new Date(trip.startAt)).slice(0, 7) ===
-            month
-        );
-      if (dateFrom)
-        rows = rows.filter(
-          trip => formatChinaBusinessDate(new Date(trip.startAt)) >= dateFrom
-        );
-      if (dateTo)
-        rows = rows.filter(
-          trip => formatChinaBusinessDate(new Date(trip.startAt)) <= dateTo
-        );
-      if (vehicleId) rows = rows.filter(trip => trip.vehicleId === vehicleId);
-      if (status) rows = rows.filter(trip => trip.status === status);
-      else rows = rows.filter(trip => trip.status !== "void");
-      if (input.reviewView === "pending")
-        rows = rows.filter(trip => trip.status === "submitted");
-      if (input.reviewView === "exceptions")
-        rows = rows.filter(
-          trip =>
-            trip.exceptionStatus === "open" ||
-            calculateTransportAnomalies(trip).length > 0
-        );
-      if (routePresetId)
-        rows = rows.filter(trip => {
-          const snapshot =
-            trip.routeSnapshot && typeof trip.routeSnapshot === "object"
-              ? (trip.routeSnapshot as Record<string, unknown>)
-              : {};
-          return Number(snapshot.routePresetId ?? 0) === routePresetId;
-        });
       const user = requireAuthenticatedUser(ctx);
       const isDriverOnly =
         roleCodes.includes("DRIVER") &&
@@ -10542,8 +10487,42 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
             "ACCOUNTANT",
           ].includes(role)
         );
+      const predicates = [eq(transportTrips.projectId, input.projectId)];
+      if (input.date) {
+        const { start, end } = getChinaBusinessDateRange(input.date);
+        predicates.push(
+          gte(transportTrips.startAt, start),
+          lt(transportTrips.startAt, end)
+        );
+      }
+      if (input.dateFrom) {
+        const { start } = getChinaBusinessDateRange(input.dateFrom);
+        predicates.push(gte(transportTrips.startAt, start));
+      }
+      if (input.dateTo) {
+        const { end } = getChinaBusinessDateRange(input.dateTo);
+        predicates.push(lt(transportTrips.startAt, end));
+      }
+      if (input.month) {
+        const [year, month] = input.month.split("-").map(Number);
+        const monthStart = `${input.month}-01`;
+        const nextMonth = new Date(Date.UTC(year, month, 1));
+        const nextMonthDate = `${nextMonth.getUTCFullYear()}-${String(
+          nextMonth.getUTCMonth() + 1
+        ).padStart(2, "0")}-01`;
+        predicates.push(
+          gte(transportTrips.startAt, getChinaBusinessDateRange(monthStart).start),
+          lt(transportTrips.startAt, getChinaBusinessDateRange(nextMonthDate).start)
+        );
+      }
+      if (input.vehicleId) predicates.push(eq(transportTrips.vehicleId, input.vehicleId));
+      if (input.status) predicates.push(eq(transportTrips.status, input.status));
+      else predicates.push(ne(transportTrips.status, "void"));
+      if (input.reviewView === "pending") {
+        predicates.push(eq(transportTrips.status, "submitted"));
+      }
       if (isDriverOnly) {
-        const vehicles = await db
+        const driverVehicles = await db
           .select({ id: transportVehicles.id })
           .from(transportVehicles)
           .where(
@@ -10552,11 +10531,48 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
               eq(transportVehicles.driverUserId, user.id)
             )
           );
-        const vehicleIds = new Set(vehicles.map(vehicle => vehicle.id));
-        rows = rows.filter(trip => vehicleIds.has(trip.vehicleId));
+        const driverVehicleIds = driverVehicles.map(vehicle => vehicle.id);
+        if (!driverVehicleIds.length) return [];
+        predicates.push(inArray(transportTrips.vehicleId, driverVehicleIds));
       }
-      const [vehicleRows, siteRows, eventRows, operatorRows] =
-        await Promise.all([
+      const {
+        fuelSettlementSnapshot: _fuelSettlementSnapshot,
+        nfcTransitKey: _nfcTransitKey,
+        activeVehicleTransitKey: _activeVehicleTransitKey,
+        ...transportTripListColumns
+      } = getTableColumns(transportTrips);
+      let rows = await db
+        .select(transportTripListColumns)
+        .from(transportTrips)
+        .where(and(...predicates))
+        .orderBy(desc(transportTrips.startAt), desc(transportTrips.id));
+      const { routePresetId } = input;
+      /* routePresetId is retained as a compatibility filter because historical
+       * routes are stored in immutable JSON snapshots, not a normalized column. */
+      if (input.reviewView === "exceptions") {
+        rows = rows.filter(
+          trip =>
+            trip.exceptionStatus === "open" ||
+            calculateTransportAnomalies(trip).length > 0
+        );
+      }
+      if (routePresetId)
+        rows = rows.filter(trip => {
+          const snapshot =
+            trip.routeSnapshot && typeof trip.routeSnapshot === "object"
+              ? (trip.routeSnapshot as Record<string, unknown>)
+              : {};
+          return Number(snapshot.routePresetId ?? 0) === routePresetId;
+        });
+      const currentVehicleIds = Array.from(new Set(rows.map(row => row.vehicleId)));
+      const currentSiteIds = Array.from(
+        new Set(
+          rows.flatMap(row => [row.loadSiteId, row.unloadSiteId]).filter(
+            (id): id is number => typeof id === "number" && id > 0
+          )
+        )
+      );
+      const [vehicleRows, siteRows, eventRows] = await Promise.all([
           db
             .select({
               id: transportVehicles.id,
@@ -10571,7 +10587,14 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
               loadFactor: transportVehicles.loadFactor,
             })
             .from(transportVehicles)
-            .where(eq(transportVehicles.projectId, input.projectId)),
+            .where(
+              and(
+                eq(transportVehicles.projectId, input.projectId),
+                currentVehicleIds.length
+                  ? inArray(transportVehicles.id, currentVehicleIds)
+                  : eq(transportVehicles.id, -1)
+              )
+            ),
           db
             .select({
               id: transportSites.id,
@@ -10581,7 +10604,14 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
               administratorUserId: transportSites.administratorUserId,
             })
             .from(transportSites)
-            .where(eq(transportSites.projectId, input.projectId)),
+            .where(
+              and(
+                eq(transportSites.projectId, input.projectId),
+                currentSiteIds.length
+                  ? inArray(transportSites.id, currentSiteIds)
+                  : eq(transportSites.id, -1)
+              )
+            ),
           rows.length
             ? db
                 .select({
@@ -10596,10 +10626,32 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
                   validationReason: transportCardEvents.validationReason,
                 })
                 .from(transportCardEvents)
-                .where(eq(transportCardEvents.projectId, input.projectId))
+                .where(
+                  and(
+                    eq(transportCardEvents.projectId, input.projectId),
+                    inArray(
+                      transportCardEvents.tripId,
+                      rows.map(row => row.id)
+                    )
+                  )
+                )
             : Promise.resolve([]),
-          db.select({ id: users.id, name: users.name }).from(users),
         ]);
+      const operatorIds = Array.from(
+        new Set(
+          [
+            ...rows.flatMap(row => [row.loadConfirmedBy, row.unloadConfirmedBy]),
+            ...eventRows.map(event => event.operatorUserId),
+            ...siteRows.map(site => site.administratorUserId),
+          ].filter((id): id is number => typeof id === "number" && id > 0)
+        )
+      );
+      const operatorRows = operatorIds.length
+        ? await db
+            .select({ id: users.id, name: users.name })
+            .from(users)
+            .where(inArray(users.id, operatorIds))
+        : [];
       const linkedItems = rows.length
         ? await db
             .select({
@@ -10739,13 +10791,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         const unloadEvidenceId =
           Number(routeSnapshot.unloadPhotoEvidenceId ?? 0) || null;
         return {
-          ...(({
-            routeSnapshot: _snapshot,
-            fuelSettlementSnapshot: _fuelSnapshot,
-            nfcTransitKey: _nfcKey,
-            activeVehicleTransitKey: _activeKey,
-            ...safeTrip
-          }) => safeTrip)(trip),
+          ...trip,
           ...classifyTransportSettlement(
             trip,
             linkedSettlements.find(
