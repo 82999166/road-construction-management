@@ -202,10 +202,15 @@ export const evidenceRouter = router({
           scope.projectIds.length ? inArray(projects.id, scope.projectIds) : undefined,
           scope.organizationIds.length ? inArray(projects.organizationId, scope.organizationIds) : undefined,
         );
-    return db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId, status: projects.status })
+    const query = db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId, status: projects.status })
       .from(projects)
-      .where(scopePredicate)
-      .orderBy(projects.sortOrder, projects.id);
+    if (scopePredicate) {
+      const rows = await query.where(scopePredicate);
+      return rows
+        .filter(project => scope.projectIds.includes(project.id) || (project.organizationId !== null && scope.organizationIds.includes(project.organizationId)))
+        .sort((left, right) => left.id - right.id);
+    }
+    return query.orderBy(projects.sortOrder, projects.id);
   }),
 
   list: protectedProcedure
