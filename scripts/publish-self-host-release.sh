@@ -40,7 +40,8 @@ run_remote_ssh() {
       -o KbdInteractiveAuthentication=no \
       "$remote_host" "$@"
   else
-    SSHPASS="$SSHPASS" sshpass -e ssh -tt "${ssh_options[@]}" \
+    # 密码模式使用无 TTY 标准输入传输，避免远端交互终端回显污染 Base64 数据。
+    SSHPASS="$SSHPASS" sshpass -e ssh "${ssh_options[@]}" \
       -o PreferredAuthentications=password,keyboard-interactive \
       -o PubkeyAuthentication=no \
       "$remote_host" "$@"
@@ -67,7 +68,7 @@ upload_via_ssh() {
     base64 -w 0 "$source_path" | {
       cat
       printf '\n%s\n' "$upload_sentinel"
-    } | run_remote_ssh "stty -echo; $upload_command; stty echo"
+    } | run_remote_ssh "$upload_command"
   fi
 }
 
