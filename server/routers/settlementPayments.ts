@@ -1143,7 +1143,9 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         .where(
           and(
             eq(settlementPaymentRecords.projectId, input.projectId),
-            lte(settlementPaymentRecords.paymentDate, asOfDate)
+            lte(settlementPaymentRecords.paymentDate, asOfDate),
+            eq(settlementPaymentRecords.status, "active"),
+            inArray(settlementPaymentRecords.settlementType, sourceTypes)
           )
         ),
       db
