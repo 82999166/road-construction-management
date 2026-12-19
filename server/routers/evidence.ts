@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { assertEvidenceImageSignature } from "../../shared/domain";
 import { DEFAULT_EVIDENCE_WATERMARK_TEMPLATE, normalizeEvidenceWatermarkTemplate, WATERMARK_TEMPLATE_SETTING_KEY, type EvidenceWatermarkTemplate } from "../../shared/watermarkTemplate";
@@ -196,8 +196,16 @@ export const evidenceRouter = router({
   projectOptions: protectedProcedure.query(async ({ ctx }) => {
     const [db, scope] = await Promise.all([getDb(), assertEvidenceAccess(ctx)]);
     if (!db) return [];
-    const rows = await db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId, status: projects.status }).from(projects).orderBy(projects.sortOrder, projects.id);
-    return rows.filter(project => scope.hasAllProjects || scope.projectIds.includes(project.id) || (project.organizationId !== null && scope.organizationIds.includes(project.organizationId)));
+    const scopePredicate = scope.hasAllProjects
+      ? undefined
+      : or(
+          scope.projectIds.length ? inArray(projects.id, scope.projectIds) : undefined,
+          scope.organizationIds.length ? inArray(projects.organizationId, scope.organizationIds) : undefined,
+        );
+    return db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId, status: projects.status })
+      .from(projects)
+      .where(scopePredicate)
+      .orderBy(projects.sortOrder, projects.id);
   }),
 
   list: protectedProcedure

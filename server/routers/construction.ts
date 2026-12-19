@@ -308,6 +308,13 @@ async function toSignedReportEvidence(
     url: await storageGetSignedUrl(row.fileKey),
   };
 }
+async function signReportEvidenceRows(rows: Array<Pick<typeof evidenceRecords.$inferSelect, "id" | "sourceId" | "fileKey" | "fileName" | "capturedAt" | "watermarkJson">>) {
+  const signed: Awaited<ReturnType<typeof toSignedReportEvidence>>[] = [];
+  for (let offset = 0; offset < rows.length; offset += 20) {
+    signed.push(...await Promise.all(rows.slice(offset, offset + 20).map(toSignedReportEvidence)));
+  }
+  return signed;
+}
 
 function withSubmitterDisplayName<
   T extends {
@@ -688,7 +695,8 @@ export const constructionRouter = router({
         .where(and(...getConstructionReportPredicates(input)))
         .orderBy(
           desc(constructionDailyReports.reportDate),
-          desc(constructionDailyReports.updatedAt)
+          desc(constructionDailyReports.updatedAt),
+          desc(constructionDailyReports.id)
         );
       return withSubmitterDisplayName(rows);
     }),
@@ -742,9 +750,10 @@ export const constructionRouter = router({
         )
         .orderBy(
           desc(evidenceRecords.capturedAt),
-          desc(evidenceRecords.createdAt)
+          desc(evidenceRecords.createdAt),
+          desc(evidenceRecords.id)
         );
-      return Promise.all(rows.map(toSignedReportEvidence));
+      return signReportEvidenceRows(rows);
     }),
 
   summary: protectedProcedure
@@ -854,12 +863,11 @@ export const constructionRouter = router({
           desc(evidenceRecords.createdAt),
           desc(evidenceRecords.id)
         );
-      const photos = await Promise.all(
-        rows.map(async row => ({
-          ...(await toSignedReportEvidence(row)),
+      const signedRows = await signReportEvidenceRows(rows);
+      const photos = signedRows.map((photo) => ({
+          ...photo,
           projectId: input.projectId,
-        }))
-      );
+        }));
       return { projectId: input.projectId, reportIds, photos };
     }),
 

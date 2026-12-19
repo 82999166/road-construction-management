@@ -180,7 +180,7 @@ export async function runDailyProjectDigest(scheduleId: number, businessDate = f
   if (!db) throw new Error("database_unavailable");
   const [schedule] = await db.select().from(dailyProjectDigestSchedules).where(eq(dailyProjectDigestSchedules.id, scheduleId)).limit(1);
   if (!schedule || !schedule.enabled) return { status: "ignored" as const, businessDate, projectCount: 0, deliveredCount: 0, failedCount: 0 };
-  const activeProjects = await db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId }).from(projects).where(eq(projects.status, "active"));
+  const activeProjects = await db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId }).from(projects).where(eq(projects.status, "active")).orderBy(projects.id);
   let deliveredCount = 0;
   let failedCount = 0;
   let processedCount = 0;
@@ -198,23 +198,28 @@ export async function runDailyProjectDigest(scheduleId: number, businessDate = f
       await db.update(dailyProjectDigestRuns).set({ status: "skipped", summaryJson: JSON.stringify(summary), recipientCount: 0, deliveredCount: 0, failedCount: 0, completedAt: new Date() }).where(eq(dailyProjectDigestRuns.id, run.id));
       continue;
     }
-    const results = await Promise.all(recipientUserIds.map(async recipientUserId => {
-      const idempotencyKey = `inapp:daily-project-digest:${project.id}:${businessDate}:${recipientUserId}`;
-      await db.insert(notificationRecords).values({
-        eventCode: "daily_project_digest",
-        idempotencyKey,
-        recipientUserId,
-        title: `每日项目汇总｜${project.name}`,
-        content: compactContent(summary),
-        deepLink: "/mobile/messages",
-        status: "sent",
-        sentAt: new Date(),
-        channel: "in_app",
-      }).onDuplicateKeyUpdate({
-        set: { title: `每日项目汇总｜${project.name}`, content: compactContent(summary), deepLink: "/mobile/messages", status: "sent", sentAt: new Date() },
-      });
-      return "sent" as const;
-    }));
+    const results: Array<"sent"> = [];
+    for (let offset = 0; offset < recipientUserIds.length; offset += 20) {
+      const batch = recipientUserIds.slice(offset, offset + 20);
+      const batchResults = await Promise.all(batch.map(async recipientUserId => {
+        const idempotencyKey = `inapp:daily-project-digest:${project.id}:${businessDate}:${recipientUserId}`;
+        await db.insert(notificationRecords).values({
+          eventCode: "daily_project_digest",
+          idempotencyKey,
+          recipientUserId,
+          title: `每日项目汇总｜${project.name}`,
+          content: compactContent(summary),
+          deepLink: "/mobile/messages",
+          status: "sent",
+          sentAt: new Date(),
+          channel: "in_app",
+        }).onDuplicateKeyUpdate({
+          set: { title: `每日项目汇总｜${project.name}`, content: compactContent(summary), deepLink: "/mobile/messages", status: "sent", sentAt: new Date() },
+        });
+        return "sent" as const;
+      }));
+      results.push(...batchResults);
+    }
     const delivered = results.filter(result => result === "sent").length;
     const failed = results.length - delivered;
     deliveredCount += delivered;
