@@ -1,5 +1,5 @@
 import { newBusinessDocumentNumber, runBusinessDocumentCreation, afterBusinessDocumentCommit, businessCreationRequestKey } from "../services/businessDocumentCreation";
-import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, like, or, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -35,10 +35,25 @@ import { protectedProcedure, router } from "../_core/trpc";
 const DUPLICATE_REFUEL_WINDOW_MILLISECONDS = 5 * 60 * 1000;
 const DUPLICATE_REFUEL_LITERS_TOLERANCE = 0.001;
 
+function dieselChinaDateRange(date: string) {
+  const start = new Date(`${date}T00:00:00+08:00`);
+  return { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
+}
+
 export const dieselRouter = router({
   mobileOverview: protectedProcedure
     .input(
-      z.object({ projectId: z.number().int().positive().optional() }).optional()
+      z.object({
+        projectId: z.number().int().positive().optional(),
+        dateFrom: z.string().date().optional(),
+        dateTo: z.string().date().optional(),
+        assetType: z.enum(["vehicle", "machine"]).optional(),
+        status: z.enum(["draft", "approved", "settled", "void"]).optional(),
+        supplyMethod: z.enum(["project_supply", "external_station"]).optional(),
+        plateNo: z.string().trim().max(32).optional(),
+        machineName: z.string().trim().max(160).optional(),
+        supplierName: z.string().trim().max(160).optional(),
+      }).refine(v => !v.dateFrom || !v.dateTo || v.dateFrom <= v.dateTo, { path: ["dateTo"], message: "结束日期不得早于开始日期" }).optional()
     )
     .query(async ({ ctx, input }) => {
       requireAuthenticatedUser(ctx);
@@ -98,10 +113,25 @@ export const dieselRouter = router({
           summary: null,
           records: [],
         };
+      const plateKeyword = input?.plateNo?.trim().toUpperCase();
+      const machineKeyword = input?.machineName?.trim();
+      const supplierKeyword = input?.supplierName?.trim();
+      const vehicleIds = plateKeyword ? (await db.select({ id: transportVehicles.id }).from(transportVehicles).where(like(transportVehicles.plateNo, `%${plateKeyword}%`))).map(x => x.id) : [];
+      const machineIds = machineKeyword ? (await db.select({ id: machines.id }).from(machines).where(or(like(machines.name, `%${machineKeyword}%`), like(machines.code, `%${machineKeyword}%`)))).map(x => x.id) : [];
+      const predicates = [
+        eq(dieselRefuelRecords.projectId, selectedProjectId),
+        input?.assetType ? eq(dieselRefuelRecords.assetType, input.assetType) : undefined,
+        input?.status ? eq(dieselRefuelRecords.status, input.status) : undefined,
+        input?.supplyMethod ? eq(dieselRefuelRecords.supplyMethod, input.supplyMethod) : undefined,
+        plateKeyword ? and(eq(dieselRefuelRecords.assetType, "vehicle"), inArray(dieselRefuelRecords.vehicleId, vehicleIds.length ? vehicleIds : [-1])) : undefined,
+        machineKeyword ? and(eq(dieselRefuelRecords.assetType, "machine"), inArray(dieselRefuelRecords.machineId, machineIds.length ? machineIds : [-1])) : undefined,
+        supplierKeyword ? like(dieselRefuelRecords.stationOrSupplierName, `%${supplierKeyword}%`) : undefined,
+      ].filter(Boolean) as Array<ReturnType<typeof eq>>;
+      if (input?.dateFrom) { const r = dieselChinaDateRange(input.dateFrom); predicates.push(gte(dieselRefuelRecords.refueledAt, r.start) as ReturnType<typeof eq>); }
+      if (input?.dateTo) { const r = dieselChinaDateRange(input.dateTo); predicates.push(lte(dieselRefuelRecords.refueledAt, new Date(r.end.getTime() - 1)) as ReturnType<typeof eq>); }
       const rows = await db
-        .select()
-        .from(dieselRefuelRecords)
-        .where(eq(dieselRefuelRecords.projectId, selectedProjectId))
+        .select().from(dieselRefuelRecords)
+        .where(and(...predicates))
         .orderBy(desc(dieselRefuelRecords.refueledAt));
       const activeRows = rows.filter(row => row.status !== "void");
       const summary = {
@@ -129,10 +159,12 @@ export const dieselRouter = router({
         voidAccess,
         guidelineAccess,
         alertAccess,
+        editAccess,
       ] = await Promise.all([
         getRoleOperationPermissionDecision(ctx, "DIESEL", "create"),
         getRoleOperationPermissionDecision(ctx, "DIESEL", "settle"),
         getRoleOperationPermissionDecision(ctx, "DIESEL", "void"),
+        getRoleOperationPermissionDecision(ctx, "DIESEL", "manage"),
         getRoleOperationPermissionDecision(ctx, "DIESEL", "manage"),
         getRoleOperationPermissionDecision(ctx, "DIESEL", "manage"),
       ]);
@@ -148,9 +180,10 @@ export const dieselRouter = router({
           canVoidRefuel: voidAccess.allowed,
           canManageGuidelinePrice: guidelineAccess.allowed,
           canManagePriceAlert: alertAccess.allowed,
+          canEditRefuel: editAccess.allowed,
         },
         summary,
-        records: rows.slice(0, 30).map(row => ({
+        records: rows.slice(0, 100).map(row => ({
           id: row.id,
           recordNo: row.recordNo,
           machineCostSourceId: row.machineCostSourceId,
@@ -164,6 +197,12 @@ export const dieselRouter = router({
           deductFromFreight: row.deductFromFreight,
           refueledAt: row.refueledAt,
           status: row.status,
+          updatedAt: row.updatedAt,
+          evidenceId: row.evidenceId,
+          meterReading: row.meterReading === null ? null : Number(row.meterReading),
+          receiptNo: row.receiptNo,
+          remarks: row.remarks,
+          actualUnitPrice: row.actualUnitPrice === null ? null : Number(row.actualUnitPrice),
         })),
       };
     }),
