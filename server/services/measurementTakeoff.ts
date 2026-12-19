@@ -252,7 +252,38 @@ function zRows(value: unknown) { return takeoffMeasurementRowSchema.array().max(
 export async function listTakeoffsWithVersion(ctx: TrpcContext, projectId: number) {
   const db = await requireDb(); await assertTakeoffAccess(ctx, db, projectId);
   const records = await db.select().from(s.measurementTakeoffRecords).where(eq(s.measurementTakeoffRecords.projectId, projectId)).orderBy(desc(s.measurementTakeoffRecords.updatedAt));
-  return Promise.all(records.map(async record => ({ ...record, version: await versionFor(db, record, (await originalEvidence(db, record.id, projectId)).rows) })));
+  if (!records.length) return [];
+  const takeoffIds = records.map(record => record.id);
+  const links = await db.select().from(s.measurementTakeoffEvidences).where(inArray(s.measurementTakeoffEvidences.takeoffId, takeoffIds));
+  const linkedEvidenceIds = links.map(link => link.evidenceId);
+  const evidenceRows = await db.select().from(s.evidenceRecords).where(
+    linkedEvidenceIds.length
+      ? or(inArray(s.evidenceRecords.id, linkedEvidenceIds), inArray(s.evidenceRecords.sourceId, takeoffIds.map(id => `takeoff-${id}`)))
+      : inArray(s.evidenceRecords.sourceId, takeoffIds.map(id => `takeoff-${id}`))
+  ).orderBy(asc(s.evidenceRecords.id));
+  const auditRows = await db.select({ id: s.auditLogs.id, targetId: s.auditLogs.targetId }).from(s.auditLogs).where(and(eq(s.auditLogs.module, "measurement"), eq(s.auditLogs.targetType, "measurement_takeoff"), inArray(s.auditLogs.targetId, takeoffIds.map(String)))).orderBy(desc(s.auditLogs.id));
+  const latestAuditByTakeoff = new Map<number, number>();
+  for (const audit of auditRows) {
+    const id = Number(audit.targetId);
+    if (!latestAuditByTakeoff.has(id)) latestAuditByTakeoff.set(id, audit.id);
+  }
+  const evidenceByTakeoff = new Map<number, EvidenceRow[]>();
+  const evidenceById = new Map(evidenceRows.map(row => [row.id, row]));
+  for (const row of evidenceRows) {
+    if (!row.sourceId?.startsWith("takeoff-")) continue;
+    const takeoffId = Number(row.sourceId.slice("takeoff-".length));
+    if (Number.isSafeInteger(takeoffId)) evidenceByTakeoff.set(takeoffId, [...(evidenceByTakeoff.get(takeoffId) ?? []), row]);
+  }
+  for (const link of links) {
+    const row = evidenceById.get(link.evidenceId);
+    if (!row) continue;
+    const current = evidenceByTakeoff.get(link.takeoffId) ?? [];
+    if (!current.some(existing => existing.id === row.id)) evidenceByTakeoff.set(link.takeoffId, [...current, row]);
+  }
+  return records.map(record => ({
+    ...record,
+    version: takeoffVersion(record, latestAuditByTakeoff.get(record.id) ?? 0, evidenceByTakeoff.get(record.id) ?? []),
+  }));
 }
 async function readTakeoffStorage(fileKey: string) {
   if (ENV.selfHostStorageDir && !isAliyunOssPhotoStorageKey(fileKey)) {
