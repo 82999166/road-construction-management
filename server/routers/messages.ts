@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { auditLogs, notificationRecords } from "../../drizzle/schema";
 import { requireAuthenticatedUser } from "../access";
@@ -35,7 +35,7 @@ export const messageRouter = router({
         })
         .from(notificationRecords)
         .where(eq(notificationRecords.recipientUserId, user.id))
-        .orderBy(desc(notificationRecords.createdAt))
+        .orderBy(desc(notificationRecords.createdAt), desc(notificationRecords.id))
         .limit(input.limit);
     }),
 
@@ -44,11 +44,11 @@ export const messageRouter = router({
     const user = requireAuthenticatedUser(ctx);
     const db = await getDb();
     if (!db) return { count: 0 };
-    const rows = await db
-      .select({ id: notificationRecords.id })
+    const [row] = await db
+      .select({ count: count(notificationRecords.id) })
       .from(notificationRecords)
       .where(and(eq(notificationRecords.recipientUserId, user.id), ne(notificationRecords.status, "read")));
-    return { count: rows.length };
+    return { count: Number(row?.count ?? 0) };
   }),
 
   /** 只允许当前收件人将自己的消息标记为已读，并保留对应审计事件。 */

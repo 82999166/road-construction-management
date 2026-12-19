@@ -7,7 +7,7 @@ import {
   getLegacyCompensation,
   assertCompanyPayrollAdvance,
 } from "../services/personnelLegacyBridge";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, like, or } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import { parse as parseCookie } from "cookie";
 import { TRPCError } from "@trpc/server";
@@ -153,6 +153,7 @@ import {
   chinaBusinessDate,
   chinaBusinessMonth,
 } from "../services/chinaBusinessTime";
+import { getChinaBusinessDateRange } from "../../shared/chinaBusinessDate";
 import {
   decryptSecret,
   encryptSecret,
@@ -3326,41 +3327,32 @@ export const adminRouter = router({
         await assertSuperAdmin(ctx);
         const db = await getDb();
         if (!db) return [];
+        const predicates = [
+          input?.assetType ? eq(assetMaintenanceRecords.assetType, input.assetType) : undefined,
+          input?.projectId ? eq(assetMaintenanceRecords.projectId, input.projectId) : undefined,
+          input?.assetId ? eq(assetMaintenanceRecords.assetId, input.assetId) : undefined,
+          input?.status ? eq(assetMaintenanceRecords.status, input.status) : undefined,
+        ].filter(Boolean) as Array<ReturnType<typeof eq>>;
         const rows = await db
           .select()
           .from(assetMaintenanceRecords)
+          .where(predicates.length ? and(...predicates) : undefined)
           .orderBy(desc(assetMaintenanceRecords.occurredAt));
-        const filtered = rows.filter(
-          row =>
-            (!input?.assetType || row.assetType === input.assetType) &&
-            (!input?.projectId || row.projectId === input.projectId) &&
-            (!input?.assetId || row.assetId === input.assetId) &&
-            (!input?.status || row.status === input.status)
-        );
-        return Promise.all(
-          filtered.map(async row => {
-            const [asset] =
-              row.assetType === "vehicle"
-                ? await db
-                    .select({ name: transportVehicles.plateNo })
-                    .from(transportVehicles)
-                    .where(eq(transportVehicles.id, row.assetId))
-                    .limit(1)
-                : await db
-                    .select({ name: machines.name, code: machines.code })
-                    .from(machines)
-                    .where(eq(machines.id, row.assetId))
-                    .limit(1);
-            return {
-              ...row,
-              assetName: asset
-                ? "code" in asset && asset.code
-                  ? `${asset.name} · ${asset.code}`
-                  : asset.name
-                : `资源 #${row.assetId}`,
-            };
-          })
-        );
+        const vehicleIds = rows.filter(row => row.assetType === "vehicle").map(row => row.assetId);
+        const machineIds = rows.filter(row => row.assetType === "machine").map(row => row.assetId);
+        const [vehicleRows, machineRows] = await Promise.all([
+          vehicleIds.length ? db.select({ id: transportVehicles.id, name: transportVehicles.plateNo }).from(transportVehicles).where(inArray(transportVehicles.id, vehicleIds)) : [],
+          machineIds.length ? db.select({ id: machines.id, name: machines.name, code: machines.code }).from(machines).where(inArray(machines.id, machineIds)) : [],
+        ]);
+        const vehicleById = new Map(vehicleRows.map(row => [row.id, row.name]));
+        const machineById = new Map(machineRows.map(row => [row.id, row]));
+        return rows.map(row => {
+          const machine = row.assetType === "machine" ? machineById.get(row.assetId) : undefined;
+          const assetName = row.assetType === "vehicle"
+            ? vehicleById.get(row.assetId)
+            : machine?.code ? `${machine.name} · ${machine.code}` : machine?.name;
+          return { ...row, assetName: assetName ?? `资源 #${row.assetId}` };
+        });
       }),
     summary: protectedProcedure
       .input(
@@ -3965,77 +3957,47 @@ export const adminRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message: "数据库连接暂不可用，柴油台账读取失败",
           });
-        const rows = await db
-          .select()
-          .from(dieselRefuelRecords)
-          .orderBy(desc(dieselRefuelRecords.refueledAt));
         const dateFrom = input?.dateFrom ?? input?.date;
         const dateTo = input?.dateTo ?? input?.date;
         const plateKeyword = input?.plateNo?.trim().toUpperCase();
-        const matchingVehicleIds = new Set(
-          plateKeyword
-            ? (
-                await db
-                  .select({
-                    id: transportVehicles.id,
-                    plateNo: transportVehicles.plateNo,
-                  })
-                  .from(transportVehicles)
-              )
-                .filter(vehicle =>
-                  vehicle.plateNo.toUpperCase().includes(plateKeyword)
-                )
-                .map(vehicle => vehicle.id)
-            : []
-        );
+        const matchingVehicleIds = plateKeyword
+          ? (await db.select({ id: transportVehicles.id }).from(transportVehicles).where(like(transportVehicles.plateNo, `%${plateKeyword}%`))).map(row => row.id)
+          : [];
         const machineKeyword = input?.machineName?.trim().toLowerCase();
-        const matchingMachineIds = new Set(
-          machineKeyword
-            ? (
-                await db
-                  .select({
-                    id: machines.id,
-                    name: machines.name,
-                    code: machines.code,
-                  })
-                  .from(machines)
-              )
-                .filter(machine =>
-                  `${machine.name} ${machine.code ?? ""}`
-                    .toLowerCase()
-                    .includes(machineKeyword)
-                )
-                .map(machine => machine.id)
-            : []
-        );
+        const matchingMachineIds = machineKeyword
+          ? (await db.select({ id: machines.id }).from(machines).where(or(like(machines.name, `%${machineKeyword}%`), like(machines.code, `%${machineKeyword}%`)))).map(row => row.id)
+          : [];
         const supplierKeyword = input?.supplierName?.trim().toLowerCase();
+        const predicates = [
+          input?.projectId ? eq(dieselRefuelRecords.projectId, input.projectId) : undefined,
+          input?.assetType ? eq(dieselRefuelRecords.assetType, input.assetType) : undefined,
+          input?.status ? eq(dieselRefuelRecords.status, input.status) : undefined,
+          input?.assetId ? (input.assetType === "machine" ? eq(dieselRefuelRecords.machineId, input.assetId) : eq(dieselRefuelRecords.vehicleId, input.assetId)) : undefined,
+          input?.supplyMethod ? eq(dieselRefuelRecords.supplyMethod, input.supplyMethod) : undefined,
+          plateKeyword ? and(eq(dieselRefuelRecords.assetType, "vehicle"), inArray(dieselRefuelRecords.vehicleId, matchingVehicleIds.length ? matchingVehicleIds : [-1])) : undefined,
+          machineKeyword ? and(eq(dieselRefuelRecords.assetType, "machine"), inArray(dieselRefuelRecords.machineId, matchingMachineIds.length ? matchingMachineIds : [-1])) : undefined,
+          supplierKeyword ? like(dieselRefuelRecords.stationOrSupplierName, `%${supplierKeyword}%`) : undefined,
+        ].filter(Boolean) as Array<ReturnType<typeof eq>>;
+        if (dateFrom) { const range = getChinaBusinessDateRange(dateFrom); predicates.push(gte(dieselRefuelRecords.refueledAt, range.start) as ReturnType<typeof eq>); }
+        if (dateTo) { const range = getChinaBusinessDateRange(dateTo); predicates.push(lte(dieselRefuelRecords.refueledAt, new Date(range.end.getTime() - 1)) as ReturnType<typeof eq>); }
+        if (input?.month) { const start = getChinaBusinessDateRange(`${input.month}-01`); const [year, month] = input.month.split("-").map(Number); const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`; const end = getChinaBusinessDateRange(next); predicates.push(gte(dieselRefuelRecords.refueledAt, start.start) as ReturnType<typeof eq>, lte(dieselRefuelRecords.refueledAt, new Date(end.end.getTime() - 1)) as ReturnType<typeof eq>); }
+        const rows = await db.select().from(dieselRefuelRecords).where(predicates.length ? and(...predicates) : undefined).orderBy(desc(dieselRefuelRecords.refueledAt));
+        // 真实 MySQL 已在上方完成筛选；这里保留轻量业务边界复核，兼容内存测试桩、读副本延迟及历史脏数据，绝不替代 SQL 条件。
+        const fromRange = dateFrom ? getChinaBusinessDateRange(dateFrom) : undefined;
+        const toRange = dateTo ? getChinaBusinessDateRange(dateTo) : undefined;
         const filtered = rows.filter(row => {
-          const refueledDate = chinaBusinessDate(row.refueledAt);
-          return (
-            (!input?.projectId || row.projectId === input.projectId) &&
+          const refueledAt = new Date(row.refueledAt).getTime();
+          return (!input?.projectId || row.projectId === input.projectId) &&
             (!input?.assetType || row.assetType === input.assetType) &&
             (!input?.status || row.status === input.status) &&
-            (!input?.assetId ||
-              (row.assetType === "vehicle"
-                ? row.vehicleId === input.assetId
-                : row.machineId === input.assetId)) &&
-            (!dateFrom || refueledDate >= dateFrom) &&
-            (!dateTo || refueledDate <= dateTo) &&
-            (!input?.month || refueledDate.slice(0, 7) === input.month) &&
+            (!input?.assetId || (input.assetType === "machine" ? row.machineId === input.assetId : row.vehicleId === input.assetId)) &&
             (!input?.supplyMethod || row.supplyMethod === input.supplyMethod) &&
-            (!plateKeyword ||
-              (row.assetType === "vehicle" &&
-                Boolean(row.vehicleId) &&
-                matchingVehicleIds.has(Number(row.vehicleId)))) &&
-            (!machineKeyword ||
-              (row.assetType === "machine" &&
-                Boolean(row.machineId) &&
-                matchingMachineIds.has(Number(row.machineId)))) &&
-            (!supplierKeyword ||
-              (row.stationOrSupplierName ?? "")
-                .toLowerCase()
-                .includes(supplierKeyword))
-          );
+            (!plateKeyword || (row.assetType === "vehicle" && matchingVehicleIds.includes(Number(row.vehicleId)))) &&
+            (!machineKeyword || (row.assetType === "machine" && matchingMachineIds.includes(Number(row.machineId)))) &&
+            (!supplierKeyword || (row.stationOrSupplierName ?? "").toLowerCase().includes(supplierKeyword)) &&
+            (!fromRange || refueledAt >= fromRange.start.getTime()) &&
+            (!toRange || refueledAt < toRange.end.getTime()) &&
+            (!input?.month || chinaBusinessMonth(row.refueledAt) === input.month);
         });
         const [alertRule] = input?.projectId
           ? await db

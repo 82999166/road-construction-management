@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Express } from "express";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, lte, or } from "drizzle-orm";
 import * as s from "../../drizzle/schema";
 import { personnelSaveInput, type PersonnelSaveInput, personnelDocumentInput, personnelPositionInput, personnelTeamInput, personnelListInput, personnelInsuranceInput, resolvePersonnelSalaryPayer } from "../../shared/personnel";
 import { assertCertificateFileSignature } from "../../shared/domain";
@@ -177,7 +177,30 @@ export async function personnelOptions() {
 }
 export async function listDirectoryPeople(input: Parameters<typeof personnelListInput.parse>[0]) {
   const filter = personnelListInput.parse(input); const db = await requirePersonnelDb();
-  const [people, positions, projects, teams, salaries, sources, policies, documents] = await Promise.all([db.select().from(s.personnelPeople).orderBy(desc(s.personnelPeople.id)), db.select().from(s.personnelPositions), db.select().from(s.projects), db.select().from(s.personnelTeams), db.select().from(s.personnelSalaryHistory), db.select().from(s.personnelSourceLinks), db.select({ employeeProfileId: s.employeeInsurancePolicies.employeeProfileId, purchasedAt: s.employeeInsurancePolicies.purchasedAt, expiresAt: s.employeeInsurancePolicies.expiresAt, status: s.employeeInsurancePolicies.status }).from(s.employeeInsurancePolicies), db.select({ id: s.personnelDocuments.id, evidenceId: s.personnelDocuments.evidenceId, personId: s.personnelDocuments.personId, documentType: s.personnelDocuments.documentType, expiresAt: s.personnelDocuments.expiresAt }).from(s.personnelDocuments)]);
+  const peoplePredicates = [
+    filter?.search ? or(like(s.personnelPeople.name, `%${filter.search}%`), like(s.personnelPeople.personNo, `%${filter.search}%`)) : undefined,
+    filter?.affiliation ? eq(s.personnelPeople.affiliation, filter.affiliation) : undefined,
+    filter?.status ? eq(s.personnelPeople.employmentStatus, filter.status) : undefined,
+    filter?.projectId ? eq(s.personnelPeople.projectId, filter.projectId) : undefined,
+    filter?.teamId ? eq(s.personnelPeople.teamId, filter.teamId) : undefined,
+  ].filter(Boolean) as Array<ReturnType<typeof eq>>;
+  const people = await db.select().from(s.personnelPeople).where(peoplePredicates.length ? and(...peoplePredicates) : undefined).orderBy(desc(s.personnelPeople.id));
+  const personIds = people.map(person => person.id);
+  const [positions, projects, teams, salaries, sources, documents] = await Promise.all([
+    db.select().from(s.personnelPositions),
+    db.select().from(s.projects),
+    db.select().from(s.personnelTeams),
+    personIds.length ? db.select().from(s.personnelSalaryHistory).where(inArray(s.personnelSalaryHistory.personId, personIds)) : [],
+    personIds.length ? db.select().from(s.personnelSourceLinks).where(inArray(s.personnelSourceLinks.personId, personIds)) : [],
+    personIds.length ? db.select({ id: s.personnelDocuments.id, evidenceId: s.personnelDocuments.evidenceId, personId: s.personnelDocuments.personId, documentType: s.personnelDocuments.documentType, expiresAt: s.personnelDocuments.expiresAt }).from(s.personnelDocuments).where(inArray(s.personnelDocuments.personId, personIds)) : [],
+  ]);
+  const profileIds = Array.from(new Set([
+    ...sources.filter(source => source.sourceType === "profile").map(source => source.sourceId),
+    ...people.map(person => person.legacyProfileId).filter((id): id is number => id !== null),
+  ]));
+  const policies = profileIds.length
+    ? await db.select({ employeeProfileId: s.employeeInsurancePolicies.employeeProfileId, purchasedAt: s.employeeInsurancePolicies.purchasedAt, expiresAt: s.employeeInsurancePolicies.expiresAt, status: s.employeeInsurancePolicies.status }).from(s.employeeInsurancePolicies).where(inArray(s.employeeInsurancePolicies.employeeProfileId, profileIds))
+    : [];
   const positionById = new Map(positions.map(p => [p.id, p]));
   return people.filter(p => (!filter?.search || `${p.name} ${p.personNo}`.toLowerCase().includes(filter.search.toLowerCase())) && (!filter?.affiliation || p.affiliation === filter.affiliation) && (!filter?.status || p.employmentStatus === filter.status) && (!filter?.projectId || p.projectId === filter.projectId) && (!filter?.teamId || p.teamId === filter.teamId) && (!filter?.positionId || p.primaryPositionId === filter.positionId || p.secondaryPositionIds.includes(filter.positionId))).map(p => {
     const salary = currentPersonnelSalary(salaries.filter(x => x.personId === p.id));
