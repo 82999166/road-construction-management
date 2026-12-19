@@ -1880,7 +1880,7 @@ export const purchasingRouter = router({
         .select()
         .from(purchaseRequests)
         .where(eq(purchaseRequests.projectId, input.projectId))
-        .orderBy(desc(purchaseRequests.updatedAt));
+        .orderBy(desc(purchaseRequests.updatedAt), desc(purchaseRequests.id));
     }),
 
   /** 保存采购草稿或被退回申请，已提交单据不得由申请人直接覆盖金额和说明。 */
@@ -2141,7 +2141,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         .select()
         .from(purchaseOrders)
         .where(eq(purchaseOrders.projectId, input.projectId))
-        .orderBy(desc(purchaseOrders.updatedAt));
+        .orderBy(desc(purchaseOrders.updatedAt), desc(purchaseOrders.id));
       const [stockRows, paymentRows] = await Promise.all([
         db
           .select()
@@ -3634,7 +3634,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         .select()
         .from(inventoryTransactions)
         .where(eq(inventoryTransactions.projectId, input.projectId))
-        .orderBy(desc(inventoryTransactions.occurredAt));
+        .orderBy(desc(inventoryTransactions.occurredAt), desc(inventoryTransactions.id));
       const evidenceIds = Array.from(
         new Set(
           rows
@@ -6101,7 +6101,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           .select()
           .from(financialRecords)
           .where(eq(financialRecords.projectId, input.projectId))
-          .orderBy(desc(financialRecords.occurredAt));
+          .orderBy(desc(financialRecords.occurredAt), desc(financialRecords.id));
       const range = getMonthRange(input.period);
       return db
         .select()
@@ -6113,7 +6113,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
             lt(financialRecords.occurredAt, range.endExclusive)
           )
         )
-        .orderBy(desc(financialRecords.occurredAt));
+        .orderBy(desc(financialRecords.occurredAt), desc(financialRecords.id));
     }),
 
   /** 电子凭证、扫描件或影像先进入受控证据库；保存发票原件时再以 evidenceId 关联。 */
