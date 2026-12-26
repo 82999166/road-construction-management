@@ -784,7 +784,7 @@ export default function ConstructionWorkspace({
                   <Label htmlFor="construction-date-from">日报开始日期</Label>
                   <Input
                     id="construction-date-from"
-                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[13px] sm:px-2 sm:text-sm"
+                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[0.8125rem] sm:px-2 sm:text-sm"
                     type="date"
                     value={filter.dateFrom}
                     max={filter.dateTo || undefined}
@@ -797,7 +797,7 @@ export default function ConstructionWorkspace({
                   <Label htmlFor="construction-date-to">日报结束日期</Label>
                   <Input
                     id="construction-date-to"
-                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[13px] sm:px-2 sm:text-sm"
+                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[0.8125rem] sm:px-2 sm:text-sm"
                     type="date"
                     value={filter.dateTo}
                     min={filter.dateFrom || undefined}

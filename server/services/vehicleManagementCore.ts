@@ -177,13 +177,28 @@ export async function listFleet(
     input.projectId
   );
   const db = await requireFleetDb();
-  const [vehicles, profiles] = await Promise.all([
+  const [vehicles, profiles, driverBindings] = await Promise.all([
     db
       .select()
       .from(s.transportVehicles)
       .orderBy(desc(s.transportVehicles.updatedAt)),
     db.select().from(s.vehicleFleetProfiles),
+    db
+      .select({
+        id: s.officialAccountDriverBindings.id,
+        vehicleId: s.officialAccountDriverBindings.vehicleId,
+        status: s.officialAccountDriverBindings.status,
+        boundAt: s.officialAccountDriverBindings.boundAt,
+        lastVerifiedAt: s.officialAccountDriverBindings.lastVerifiedAt,
+        lastFailureAt: s.officialAccountDriverBindings.lastFailureAt,
+        failureCount: s.officialAccountDriverBindings.failureCount,
+      })
+      .from(s.officialAccountDriverBindings)
+      .where(eq(s.officialAccountDriverBindings.status, "active")),
   ]);
+  const bindingByVehicle = new Map(
+    driverBindings.map(binding => [binding.vehicleId, binding])
+  );
   const items = vehicles
     .filter(
       v =>
@@ -197,6 +212,7 @@ export async function listFleet(
     .map(v => ({
       ...safeVehicle(v),
       profile: profiles.find(p => p.vehicleId === v.id) ?? null,
+      driverWechatBinding: bindingByVehicle.get(v.id) ?? null,
     }));
   const summary = {
     total: items.length,

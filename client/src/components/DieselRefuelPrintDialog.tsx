@@ -122,7 +122,7 @@ export default function DieselRefuelPrintDialog({
             </div>
             <div className={PRINT_PREVIEW_TABLE_FRAME_CLASS}>
               <table
-                className={`${PRINT_PREVIEW_TABLE_FIT_CLASS} text-[11px] tabular-nums`}
+                className={`${PRINT_PREVIEW_TABLE_FIT_CLASS} text-[0.6875rem] tabular-nums`}
               >
                 <colgroup>
                   {DIESEL_REFUEL_COLUMN_WIDTHS.map((width, index) => (
@@ -154,7 +154,7 @@ export default function DieselRefuelPrintDialog({
                       <td className="text-center">
                         {item.assetType === "vehicle" ? "车辆" : "机械"}
                         <br />
-                        <span className="text-[9px]">
+                        <span className="text-[0.5625rem]">
                           {getDieselRecordSourceLabel(item.recordNo, item.machineCostSourceId)}
                         </span>
                       </td>

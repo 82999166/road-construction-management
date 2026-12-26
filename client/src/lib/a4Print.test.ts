@@ -6,9 +6,10 @@ describe("独立 A4 打印文档", () => {
     const source = readFileSync(new URL("./a4Print.ts", import.meta.url), "utf8");
 
     expect(source).toContain('document.createElement("iframe")');
-    expect(source).toContain("printWindow.document.write");
+    expect(source).toContain("printWindow.document.open()");
+    expect(source).toMatch(/printWindow\.document\s*\.write\(/);
     expect(source).toContain("frame.contentWindow");
-    expect(source).toContain("@page { size:A4 landscape");
+    expect(source).toContain("@page { size:A4 ${orientation}");
     expect(source).toContain("window.print()");
     expect(source).toContain("escapePrintHtml");
   });

@@ -107,13 +107,14 @@ async function resolveDigestRecipientIds(project: { id: number; organizationId: 
 export async function buildProjectDailyDigest(project: { id: number; name: string }, businessDate: string): Promise<ProjectDigestSummary> {
   const db = await getDb();
   if (!db) throw new Error("database_unavailable");
-  const range = toUtcDayRange(businessDate);
-  const transportRange = getChinaBusinessDateRange(businessDate);
+  // reportDate 是 MySQL DATE 自然日；财务、计量与运输的时间戳统一按北京时间整日边界查询。
+  const dateValue = toUtcDayRange(businessDate).start;
+  const dayRange = getChinaBusinessDateRange(businessDate);
   const [reports, financeRows, claims, trips] = await Promise.all([
-    db.select({ status: constructionDailyReports.status, progressPercent: constructionDailyReports.progressPercent }).from(constructionDailyReports).where(and(eq(constructionDailyReports.projectId, project.id), eq(constructionDailyReports.reportDate, range.start))),
-    db.select({ direction: financialRecords.direction, category: financialRecords.category, amount: financialRecords.amount, settlementStatus: financialRecords.settlementStatus }).from(financialRecords).where(and(eq(financialRecords.projectId, project.id), gte(financialRecords.occurredAt, range.start), lt(financialRecords.occurredAt, range.end))),
-    db.select({ declaredAmount: measurementClaims.declaredAmount, approvedAmount: measurementClaims.approvedAmount, status: measurementClaims.status }).from(measurementClaims).where(and(eq(measurementClaims.projectId, project.id), gte(measurementClaims.createdAt, range.start), lt(measurementClaims.createdAt, range.end))),
-    db.select({ volumeCubicMeters: transportTrips.volumeCubicMeters, weightTons: transportTrips.weightTons, calculatedAmount: transportTrips.calculatedAmount, status: transportTrips.status, loadConfirmedAt: transportTrips.loadConfirmedAt, unloadConfirmedAt: transportTrips.unloadConfirmedAt, exceptionStatus: transportTrips.exceptionStatus }).from(transportTrips).where(and(eq(transportTrips.projectId, project.id), gte(transportTrips.startAt, transportRange.start), lt(transportTrips.startAt, transportRange.end))),
+    db.select({ status: constructionDailyReports.status, progressPercent: constructionDailyReports.progressPercent }).from(constructionDailyReports).where(and(eq(constructionDailyReports.projectId, project.id), eq(constructionDailyReports.reportDate, dateValue))),
+    db.select({ direction: financialRecords.direction, category: financialRecords.category, amount: financialRecords.amount, settlementStatus: financialRecords.settlementStatus }).from(financialRecords).where(and(eq(financialRecords.projectId, project.id), gte(financialRecords.occurredAt, dayRange.start), lt(financialRecords.occurredAt, dayRange.end))),
+    db.select({ declaredAmount: measurementClaims.declaredAmount, approvedAmount: measurementClaims.approvedAmount, status: measurementClaims.status }).from(measurementClaims).where(and(eq(measurementClaims.projectId, project.id), gte(measurementClaims.createdAt, dayRange.start), lt(measurementClaims.createdAt, dayRange.end))),
+    db.select({ volumeCubicMeters: transportTrips.volumeCubicMeters, weightTons: transportTrips.weightTons, calculatedAmount: transportTrips.calculatedAmount, status: transportTrips.status, loadConfirmedAt: transportTrips.loadConfirmedAt, unloadConfirmedAt: transportTrips.unloadConfirmedAt, exceptionStatus: transportTrips.exceptionStatus }).from(transportTrips).where(and(eq(transportTrips.projectId, project.id), gte(transportTrips.startAt, dayRange.start), lt(transportTrips.startAt, dayRange.end))),
   ]);
   const validFinance = financeRows.filter(row => row.settlementStatus !== "void");
   const expenseCategoryTotals = new Map<string, number>();

@@ -1299,7 +1299,7 @@ export default function MobileMachineryPage() {
             </button>
             <div className="text-center">
               <p className="text-sm font-semibold">机械管理</p>
-              <p className="mt-0.5 text-[11px] text-[#e8cfb2]">
+              <p className="mt-0.5 text-[0.6875rem] text-[#e8cfb2]">
                 台账 · 成本 · 月度结算
               </p>
             </div>
@@ -1352,47 +1352,54 @@ export default function MobileMachineryPage() {
             </Card>
           ) : (
             <>
-              <section className="grid grid-cols-[1fr_auto] gap-3 print:hidden">
-                <Select
-                  value={projectId ? String(projectId) : undefined}
-                  onValueChange={value => {
-                    if (
-                      machineDialogOpen ||
-                      contactDialogOpen ||
-                      ruleDialogOpen ||
-                      costDialogOpen ||
-                      statementDialogOpen ||
-                      dailyOperationDialogOpen
-                    ) {
-                      toast.warning("请先保存或关闭机械表单再切换项目");
-                      return;
-                    }
-                    setProjectId(Number(value));
-                    setMachineId(undefined);
-                    setCostHistoryMachineId(null);
-                  }}
-                >
-                  <SelectTrigger className="h-11 border-[#e9d8c6] bg-white text-[#4d2e22]">
-                    <SelectValue placeholder="选择已授权项目" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {projectOptions.data?.map(project => (
-                      <SelectItem key={project.id} value={String(project.id)}>
-                        {project.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  aria-label="机械结算期间"
-                  className="h-11 w-[112px] border-[#e9d8c6] bg-white"
-                  type="month"
-                  value={period}
-                  onChange={event => {
-                    if (statementDialogOpen || ruleDialogOpen) return;
-                    setPeriod(event.target.value);
-                  }}
-                />
+              <section className="grid grid-cols-1 gap-2 print:hidden">
+                <div className="min-w-0">
+                  <Label className="mb-1 block px-1 text-[0.6875rem] font-medium text-[#765544]" htmlFor="machinery-project-select">选择项目</Label>
+                  <Select
+                    value={projectId ? String(projectId) : undefined}
+                    onValueChange={value => {
+                      if (
+                        machineDialogOpen ||
+                        contactDialogOpen ||
+                        ruleDialogOpen ||
+                        costDialogOpen ||
+                        statementDialogOpen ||
+                        dailyOperationDialogOpen
+                      ) {
+                        toast.warning("请先保存或关闭机械表单再切换项目");
+                        return;
+                      }
+                      setProjectId(Number(value));
+                      setMachineId(undefined);
+                      setCostHistoryMachineId(null);
+                    }}
+                  >
+                    <SelectTrigger id="machinery-project-select" className="h-11 w-full min-w-0 border-[#e9d8c6] bg-white text-[#4d2e22]">
+                      <SelectValue placeholder="选择已授权项目" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {projectOptions.data?.map(project => (
+                        <SelectItem key={project.id} value={String(project.id)}>
+                          {project.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-0">
+                  <Label className="mb-1 block px-1 text-[0.6875rem] font-medium text-[#765544]" htmlFor="machinery-period">机械结算期间</Label>
+                  <Input
+                    id="machinery-period"
+                    aria-label="机械结算期间"
+                    className="h-11 w-full min-w-0 border-[#e9d8c6] bg-white"
+                    type="month"
+                    value={period}
+                    onChange={event => {
+                      if (statementDialogOpen || ruleDialogOpen) return;
+                      setPeriod(event.target.value);
+                    }}
+                  />
+                </div>
               </section>
               <Select
                 value={machineId ? String(machineId) : undefined}
@@ -1422,7 +1429,7 @@ export default function MobileMachineryPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] leading-5 text-[#8f7566]">
+              <p className="text-[0.6875rem] leading-5 text-[#8f7566]">
                 {MACHINERY_COST_SCOPE_NOTE}
               </p>
               <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1431,7 +1438,7 @@ export default function MobileMachineryPage() {
                     <p className="text-lg font-semibold">
                       {machines.data?.length ?? 0}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#8f7566]">机械总数</p>
+                    <p className="mt-1 text-[0.6875rem] text-[#8f7566]">机械总数</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-white shadow-[0_6px_18px_rgba(71,42,30,.06)]">
@@ -1439,7 +1446,7 @@ export default function MobileMachineryPage() {
                     <p className="text-lg font-semibold text-[#47754d]">
                       {workingCount}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#8f7566]">作业中</p>
+                    <p className="mt-1 text-[0.6875rem] text-[#8f7566]">作业中</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-white shadow-[0_6px_18px_rgba(71,42,30,.06)]">
@@ -1451,7 +1458,7 @@ export default function MobileMachineryPage() {
                           ? formatMoney(totalCost)
                           : "费用栏目查看"}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#8f7566]">
+                    <p className="mt-1 text-[0.6875rem] text-[#8f7566]">
                       本机当月成本（有效台账）
                     </p>
                   </CardContent>
@@ -1465,12 +1472,12 @@ export default function MobileMachineryPage() {
                           ? formatMoney(settlement.data.settlement.totalAmount)
                           : "租金栏目查看"}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#638365]">
+                    <p className="mt-1 text-[0.6875rem] text-[#638365]">
                       本机租金应付预览
                     </p>
                   </CardContent>
                 </Card>
-                <Card className="border-0 bg-[#fff4df] shadow-[0_6px_18px_rgba(71,42,30,.06)] sm:col-span-2">
+                <Card className="border-0 bg-[#fff4df] shadow-[0_6px_18px_rgba(71,42,30,.06)] col-span-2">
                   <CardContent className="p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -1484,7 +1491,7 @@ export default function MobileMachineryPage() {
                         </p>
                       </div>
                       {!leaseStatusPeriods.data?.some(row => row.status === "stopped") ? (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             variant="outline"
@@ -1614,19 +1621,19 @@ export default function MobileMachineryPage() {
               />
               <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsContent value="archives" className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
+                  <div className="flex flex-col gap-2 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold">设备台账</h2>
                       <p className="mt-0.5 text-xs text-[#8f7566]">
                         自有与外租机械统一管理
                       </p>
                     </div>
                     {canManageMachinery ? (
-                      <div className="flex gap-2">
+                      <div className="grid w-full grid-cols-2 gap-2 min-[430px]:flex min-[430px]:w-auto min-[430px]:shrink-0">
                         <Button
                           size="sm"
                           variant="outline"
-                          className="border-[#d7b392] text-[#8a4b25]"
+                          className="w-full border-[#d7b392] text-[#8a4b25] min-[430px]:w-auto"
                           disabled={!selectedMachineId}
                           onClick={() => openDailyOperationDialog()}
                         >
@@ -1635,7 +1642,7 @@ export default function MobileMachineryPage() {
                         </Button>
                         <Button
                           size="sm"
-                          className="bg-[#a85f30] text-white hover:bg-[#8e4b22]"
+                          className="w-full bg-[#a85f30] text-white hover:bg-[#8e4b22] min-[430px]:w-auto"
                           onClick={() => openMachineDialog()}
                         >
                           <Plus className="mr-1 h-4 w-4" />
@@ -1676,7 +1683,7 @@ export default function MobileMachineryPage() {
                                   {machine.name}
                                 </h3>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] ${status.className}`}
+                                  className={`rounded-full px-2 py-0.5 text-[0.625rem] ${status.className}`}
                                 >
                                   {status.label}
                                 </span>
@@ -1699,7 +1706,7 @@ export default function MobileMachineryPage() {
                               </button>
                             ) : null}
                           </div>
-                          <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-lg bg-[#fcf8f2] px-2.5 py-1.5 text-[10px] leading-4 text-[#765a49]">
+                          <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-lg bg-[#fcf8f2] px-2.5 py-1.5 text-[0.625rem] leading-4 text-[#765a49]">
                             <span>
                               资产/车牌：{machine.plateOrAssetNo || "未录入"}
                             </span>
@@ -1721,7 +1728,7 @@ export default function MobileMachineryPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 border-[#d7b392] px-2 text-[11px] text-[#8a4b25]"
+                              className="h-7 border-[#d7b392] px-2 text-[0.6875rem] text-[#8a4b25]"
                               onClick={() => {
                                 setMachineId(machine.id);
                                 setCostHistoryMachineId(current =>
@@ -1734,7 +1741,7 @@ export default function MobileMachineryPage() {
                             </Button>
                             <Button
                               size="sm"
-                              className="h-7 bg-[#a85f30] px-2 text-[11px] text-white hover:bg-[#8e4b22]"
+                              className="h-7 bg-[#a85f30] px-2 text-[0.6875rem] text-white hover:bg-[#8e4b22]"
                               onClick={() => openCostDialog(machine.id)}
                             >
                               <Plus className="mr-1 h-3.5 w-3.5" />
@@ -1744,7 +1751,7 @@ export default function MobileMachineryPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 border-[#d7b392] px-2 text-[11px] text-[#8a4b25]"
+                                className="h-7 border-[#d7b392] px-2 text-[0.6875rem] text-[#8a4b25]"
                                 onClick={() =>
                                   openDailyOperationDialog(machine.id)
                                 }
@@ -1757,7 +1764,7 @@ export default function MobileMachineryPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-[11px] text-[#8a4b25]"
+                                className="h-7 px-2 text-[0.6875rem] text-[#8a4b25]"
                                 onClick={() =>
                                   openMachineContactDialog(machine)
                                 }
@@ -1770,22 +1777,22 @@ export default function MobileMachineryPage() {
                           selectedMachineId === machine.id ? (
                             <div className="mt-2 rounded-lg border border-[#ead9c8] bg-[#fffdf9] p-2">
                               <div className="flex items-center justify-between">
-                                <p className="text-[11px] font-semibold text-[#6d3f2b]">
+                                <p className="text-[0.6875rem] font-semibold text-[#6d3f2b]">
                                   {period} 成本记录
                                 </p>
                                 <button
-                                  className="text-[10px] text-[#8f7566]"
+                                  className="text-[0.625rem] text-[#8f7566]"
                                   onClick={() => setCostHistoryMachineId(null)}
                                 >
                                   收起
                                 </button>
                               </div>
                               {costs.isLoading ? (
-                                <p className="py-2 text-[11px] text-[#8f7566]">
+                                <p className="py-2 text-[0.6875rem] text-[#8f7566]">
                                   正在读取成本…
                                 </p>
                               ) : !costs.data?.length ? (
-                                <p className="py-2 text-[11px] text-[#8f7566]">
+                                <p className="py-2 text-[0.6875rem] text-[#8f7566]">
                                   本期暂无成本记录。
                                 </p>
                               ) : (
@@ -1797,7 +1804,7 @@ export default function MobileMachineryPage() {
                                     return (
                                       <div
                                         key={cost.id}
-                                        className="py-2 text-[10px] text-[#765a49]"
+                                        className="py-2 text-[0.625rem] text-[#765a49]"
                                       >
                                         <div className="flex items-center justify-between gap-2">
                                           <span>
@@ -1856,7 +1863,7 @@ export default function MobileMachineryPage() {
                           <h3 className="text-sm font-semibold">
                             本机合同与加班费用
                           </h3>
-                          <p className="mt-1 text-[11px] text-[#638365]">
+                          <p className="mt-1 text-[0.6875rem] text-[#638365]">
                             {selectedMachine
                               ? `${selectedMachine.name} · ${period}`
                               : "请选择机械"}
@@ -1884,7 +1891,7 @@ export default function MobileMachineryPage() {
                                     machineAnalysis.data.rental.monthlyRate
                                   )}
                             </p>
-                            <p className="mt-1 text-[10px] text-[#8f7566]">
+                            <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                               非月租按合同单价结算
                             </p>
                           </div>
@@ -1895,7 +1902,7 @@ export default function MobileMachineryPage() {
                                 ? "—"
                                 : `${formatMoney(machineAnalysis.data.rental.dailyRate)} / 天`}
                             </p>
-                            <p className="mt-1 text-[10px] text-[#8f7566]">
+                            <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                               月租按本月天数折算
                             </p>
                           </div>
@@ -1906,7 +1913,7 @@ export default function MobileMachineryPage() {
                                 machineAnalysis.data.overtime.operationAmount
                               )}
                             </p>
-                            <p className="mt-1 text-[10px] text-[#8f7566]">
+                            <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                               {formatQuantity(machineAnalysis.data.overtime.hours)}{" "}
                               小时日作业加班
                             </p>
@@ -1918,7 +1925,7 @@ export default function MobileMachineryPage() {
                                 machineAnalysis.data.overtime.costRecordAmount
                               )}
                             </p>
-                            <p className="mt-1 text-[10px] text-[#8f7566]">
+                            <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                               成本台账加班，不与日作业重复相加
                             </p>
                           </div>
@@ -1928,7 +1935,7 @@ export default function MobileMachineryPage() {
                           暂无法读取本机合同费用。
                         </p>
                       )}
-                      <p className="mt-3 text-[10px] leading-4 text-[#8f7566]">
+                      <p className="mt-3 text-[0.625rem] leading-4 text-[#8f7566]">
                         租金、加班费仅作合同和成本核对；最终付款仍以审核后的机械月结及付款结算单为准。
                       </p>
                     </CardContent>
@@ -1985,7 +1992,7 @@ export default function MobileMachineryPage() {
                   </div>
                   <Card className="border-0 bg-white shadow-[0_6px_18px_rgba(71,42,30,.06)]">
                     <CardContent className="space-y-4 p-4">
-                      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
                         <div>
                           <Label>非月租的合同用量</Label>
                           <Input
@@ -2026,7 +2033,7 @@ export default function MobileMachineryPage() {
                                 settlement.data.settlement.totalAmount
                               )}
                             </p>
-                            <p className="mt-2 text-[11px] text-[#e8cfb2]">
+                            <p className="mt-2 text-[0.6875rem] text-[#e8cfb2]">
                               {settlement.data.rule.billingType === "monthly"
                                 ? "月租"
                                 : settlement.data.rule.billingType === "daily"
@@ -2074,7 +2081,7 @@ export default function MobileMachineryPage() {
                               </p>
                             </div>
                           </div>
-                          <p className="text-[11px] leading-5 text-[#8f7566]">
+                          <p className="text-[0.6875rem] leading-5 text-[#8f7566]">
                             本期纳入 {settlement.data.costRecordCount}{" "}
                             笔未作废成本。最终结算需逐笔完成审核和财务确认。
                           </p>
@@ -2159,7 +2166,7 @@ export default function MobileMachineryPage() {
                     <Card className="border-0 bg-[#f7fbf9] shadow-[0_6px_18px_rgba(71,42,30,.06)]">
                       <CardContent className="p-4">
                         <p className="text-sm font-semibold">机械付款状态</p>
-                        <p className="mt-1 text-[11px] text-[#638365]">
+                        <p className="mt-1 text-[0.6875rem] text-[#638365]">
                           仅同步查看；收款账户、会计审核和付款登记请在PC“机械管理
                           → 外租机械月结与付款台账”办理。
                         </p>
@@ -2185,7 +2192,7 @@ export default function MobileMachineryPage() {
                                         `机械 #${item.machineId}`}
                                     </span>
                                     <span
-                                      className={`rounded-full px-2 py-0.5 text-[10px] ${paymentStatus.className}`}
+                                      className={`rounded-full px-2 py-0.5 text-[0.625rem] ${paymentStatus.className}`}
                                     >
                                       {paymentStatus.label}
                                     </span>
@@ -2242,7 +2249,7 @@ export default function MobileMachineryPage() {
                                     {machine?.name ?? `机械 #${item.machineId}`}
                                   </h3>
                                   <span
-                                    className={`rounded-full px-2 py-0.5 text-[10px] ${status.className}`}
+                                    className={`rounded-full px-2 py-0.5 text-[0.625rem] ${status.className}`}
                                   >
                                     {status.label}
                                   </span>
@@ -2257,7 +2264,7 @@ export default function MobileMachineryPage() {
                               </p>
                             </div>
                             <StoredDocumentNumber record={item} />
-                            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#fcf8f2] p-3 text-[11px] text-[#765a49]">
+                            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#fcf8f2] p-3 text-[0.6875rem] text-[#765a49]">
                               <span>
                                 总产值：{formatMoney(item.totalOutput)}
                               </span>
@@ -2319,7 +2326,7 @@ export default function MobileMachineryPage() {
                                   </>
                                 ) : null}
                                 {item.status === "approved" ? (
-                                  <span className="rounded-lg bg-[#eff6f2] px-2.5 py-1.5 text-[11px] text-[#47754d]">
+                                  <span className="rounded-lg bg-[#eff6f2] px-2.5 py-1.5 text-[0.6875rem] text-[#47754d]">
                                     请在PC付款台账生成结算并登记付款
                                   </span>
                                 ) : null}
@@ -2340,18 +2347,18 @@ export default function MobileMachineryPage() {
             onClick={() => navigate("/mobile")}
           >
             <LayoutDashboard className="h-5 w-5" />
-            <span className="text-[10px]">工作台</span>
+            <span className="text-[0.625rem]">工作台</span>
           </button>
           <button className="flex flex-col items-center gap-1 px-3 py-1 text-[#9f582b]">
             <Cog className="h-5 w-5" />
-            <span className="text-[10px] font-medium">机械</span>
+            <span className="text-[0.625rem] font-medium">机械</span>
           </button>
           <button
             className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
             onClick={() => navigate("/mobile/profile")}
           >
             <UserRound className="h-5 w-5" />
-            <span className="text-[10px]">我的</span>
+            <span className="text-[0.625rem]">我的</span>
           </button>
         </nav>
 
@@ -3291,7 +3298,7 @@ export default function MobileMachineryPage() {
                     打开后置相机拍照
                   </Button>
                 )}
-                <p className="mt-1 text-[11px] leading-5 text-[#8f7566]">
+                <p className="mt-1 text-[0.6875rem] leading-5 text-[#8f7566]">
                   仅支持现场直拍，不提供本地相册选择。照片将自动写入项目、时间、定位、操作人和防伪编号后归档。
                 </p>
                 {costPhotoPreview ? (

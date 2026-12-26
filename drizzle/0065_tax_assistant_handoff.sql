@@ -15,8 +15,8 @@ CREATE TABLE `tax_entity_profiles` (
   CONSTRAINT `tax_entity_profiles_id` PRIMARY KEY (`id`),
   CONSTRAINT `tax_entity_profiles_identifier_unique` UNIQUE (`taxpayerIdentifier`),
   CONSTRAINT `tax_entity_profiles_creator_fk` FOREIGN KEY (`createdBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT
-);
-CREATE INDEX `tax_entity_profiles_status_index` ON `tax_entity_profiles` (`status`);
+);--> statement-breakpoint
+CREATE INDEX `tax_entity_profiles_status_index` ON `tax_entity_profiles` (`status`);--> statement-breakpoint
 
 CREATE TABLE `project_tax_profiles` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -37,8 +37,8 @@ CREATE TABLE `project_tax_profiles` (
   CONSTRAINT `project_tax_profiles_project_unique` UNIQUE (`projectId`),
   CONSTRAINT `project_tax_profiles_entity_fk` FOREIGN KEY (`taxEntityId`) REFERENCES `tax_entity_profiles` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `project_tax_profiles_creator_fk` FOREIGN KEY (`createdBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT
-);
-CREATE INDEX `project_tax_profiles_entity_index` ON `project_tax_profiles` (`taxEntityId`,`status`);
+);--> statement-breakpoint
+CREATE INDEX `project_tax_profiles_entity_index` ON `project_tax_profiles` (`taxEntityId`,`status`);--> statement-breakpoint
 
 CREATE TABLE `tax_auxiliary_entries` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -64,9 +64,9 @@ CREATE TABLE `tax_auxiliary_entries` (
   CONSTRAINT `tax_auxiliary_entries_entity_fk` FOREIGN KEY (`taxEntityId`) REFERENCES `tax_entity_profiles` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `tax_auxiliary_entries_evidence_fk` FOREIGN KEY (`evidenceId`) REFERENCES `evidence_records` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `tax_auxiliary_entries_creator_fk` FOREIGN KEY (`createdBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT
-);
-CREATE INDEX `tax_auxiliary_entries_project_period_type_index` ON `tax_auxiliary_entries` (`projectId`,`period`,`entryType`,`status`);
-CREATE INDEX `tax_auxiliary_entries_source_index` ON `tax_auxiliary_entries` (`sourceType`,`sourceId`);
+);--> statement-breakpoint
+CREATE INDEX `tax_auxiliary_entries_project_period_type_index` ON `tax_auxiliary_entries` (`projectId`,`period`,`entryType`,`status`);--> statement-breakpoint
+CREATE INDEX `tax_auxiliary_entries_source_index` ON `tax_auxiliary_entries` (`sourceType`,`sourceId`);--> statement-breakpoint
 
 CREATE TABLE `tax_handoff_batches` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -95,5 +95,5 @@ CREATE TABLE `tax_handoff_batches` (
   CONSTRAINT `tax_handoff_batches_receipt_evidence_fk` FOREIGN KEY (`receiptEvidenceId`) REFERENCES `evidence_records` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `tax_handoff_batches_generator_fk` FOREIGN KEY (`generatedBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `tax_handoff_batches_receipt_recorder_fk` FOREIGN KEY (`receiptRecordedBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT
-);
+);--> statement-breakpoint
 CREATE INDEX `tax_handoff_batches_project_period_index` ON `tax_handoff_batches` (`projectId`,`period`,`handoffType`,`status`);

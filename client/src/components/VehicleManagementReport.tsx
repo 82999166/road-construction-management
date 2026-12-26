@@ -59,7 +59,15 @@ export function VehicleManagementReport({
         </div>
       </div>
       <div className="max-w-full overflow-x-auto rounded-xl border">
-        <table className="w-full text-left text-xs">
+        <table
+          className="w-full text-left text-xs"
+          style={{
+            minWidth: Math.max(
+              720,
+              report.headers.length * 88 + (actions ? 150 : 0)
+            ),
+          }}
+        >
           <thead className="bg-muted">
             <tr>
               {report.headers.map((h, i) => (
@@ -67,7 +75,11 @@ export function VehicleManagementReport({
                   {h}
                 </th>
               ))}
-              {actions && <th className="p-2.5">办理</th>}
+              {actions && (
+                <th className="sticky right-0 z-10 min-w-[150px] border-l bg-muted p-2.5 shadow-[-6px_0_10px_-8px_rgba(0,0,0,0.25)]">
+                  办理
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -79,13 +91,13 @@ export function VehicleManagementReport({
                 {row.map((_cell, j) => (
                   <td
                     key={j}
-                    className="max-w-64 whitespace-normal break-words p-2.5"
+                    className="min-w-[84px] max-w-64 whitespace-normal break-words p-2.5 align-middle"
                   >
                     {displayRows[(paging.page - 1) * paging.pageSize + i]?.[j] ?? "未登记"}
                   </td>
                 ))}
                 {actions && (
-                  <td className="p-2.5">
+                  <td className="sticky right-0 z-10 min-w-[150px] border-l bg-background p-2.5 align-middle shadow-[-6px_0_10px_-8px_rgba(0,0,0,0.25)]">
                     {actions((paging.page - 1) * paging.pageSize + i)}
                   </td>
                 )}

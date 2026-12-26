@@ -560,19 +560,19 @@ function TaxComplianceScope({
                             <p className="font-medium">
                               {worker?.realName ?? `人员#${entry.workerId}`}
                             </p>
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               {label[entry.incomeType]}
                             </p>
                           </TableCell>
                           <TableCell>
                             {money(entry.sourceGrossIncome)}
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               {entry.sourceDocumentCount} 张已审/已付工资来源
                             </p>
                           </TableCell>
                           <TableCell>
                             {money(entry.cumulativeTaxableIncome)}
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               税率{" "}
                               {entry.applicableRate === null
                                 ? "待复核"
@@ -583,7 +583,7 @@ function TaxComplianceScope({
                             {entry.calculatedCurrentWithholding === null
                               ? "不自动测算"
                               : money(entry.calculatedCurrentWithholding)}
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               外部实际扣缴：
                               {money(entry.externallyWithheldThisPeriod)}
                             </p>
@@ -696,7 +696,7 @@ function TaxComplianceScope({
                             <p className="font-medium">
                               {entry.contractNoSnapshot}
                             </p>
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               {entry.counterpartyNameSnapshot}
                             </p>
                           </TableCell>
@@ -705,7 +705,7 @@ function TaxComplianceScope({
                           </TableCell>
                           <TableCell>
                             {entry.taxItem ?? "待确认税目"}
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               确认税额：
                               {money(entry.professionallyConfirmedTaxAmount)}
                             </p>

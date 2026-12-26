@@ -19,10 +19,11 @@ describe("普通管理员 PC 业务工作区映射", () => {
   });
 
   it("核心模块路由将复用统一 PC 后台，而不会回退为独立移动端页面", () => {
-    const source = readFileSync(new URL("../../pages/ScopedManagementModulePage.tsx", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../pages/ScopedManagementModulePage.tsx", import.meta.url), "utf8");
 
     expect(source).toContain("const scopedAdminSection = getScopedPcAdminSection(module.code)");
-    expect(source).toContain("<AdminPage scopedSection={scopedAdminSection} />");
+    expect(source).toContain("scopedSection={scopedAdminSection}");
+    expect(source).toContain("authorizedMenuItems={menuItems}");
     expect(source).toContain('subcontract: { code: "MEASUREMENT"');
     expect(source).toContain('contracts: { code: "CONTRACT"');
   });

@@ -47,7 +47,11 @@ vi.mock("../_core/env", () => ({
 vi.mock("node:fs/promises", () => ({
   default: {
     readFile: async (file: string) =>
-      mocks.objects.get(file.replace("/mock-private/", "")),
+      mocks.objects.get(
+        file
+          .replace(/^.*?mock-private[\\/]+/, "")
+          .replace(/\\/g, "/")
+      ),
   },
 }));
 vi.mock("./aliyunOssPhotoStorage", () => ({

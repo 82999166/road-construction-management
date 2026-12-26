@@ -4,10 +4,15 @@ const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const result = spawnSync(pnpmCommand, ["audit", "--prod", "--json"], {
   encoding: "utf8",
   stdio: ["ignore", "pipe", "pipe"],
+  // Windows 下 .cmd 需由 shell 启动，否则 Node 可能直接返回 EINVAL 且无 stderr。
+  shell: process.platform === "win32",
 });
 
 if (!result.stdout?.trim()) {
-  console.error("生产依赖审计未返回可解析结果。", result.stderr?.trim() || "");
+  console.error(
+    "生产依赖审计未返回可解析结果。",
+    result.error?.message || result.stderr?.trim() || ""
+  );
   process.exit(1);
 }
 

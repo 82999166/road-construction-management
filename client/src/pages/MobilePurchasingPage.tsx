@@ -1090,7 +1090,7 @@ export default function MobilePurchasingPage() {
 
   return (
     <div className="min-h-screen bg-[#f8f1e7] text-[#3b2118]">
-      <div className="mobile-viewport-shell mx-auto min-h-screen max-w-xl bg-[#fdf7ee] pb-10 shadow-[0_0_50px_rgba(74,42,29,.12)]">
+      <div className="mobile-viewport-shell mx-auto min-h-screen max-w-xl bg-[#fdf7ee] pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-[0_0_50px_rgba(74,42,29,.12)]">
         <header className="relative overflow-hidden bg-[#3a2117] px-5 pb-6 pt-5 text-[#fff7ea] print:hidden">
           <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(255,238,215,.32)_1px,transparent_1px),linear-gradient(90deg,rgba(255,238,215,.32)_1px,transparent_1px)] [background-size:24px_24px]" />
           <div className="relative flex items-center justify-between">
@@ -1104,7 +1104,7 @@ export default function MobilePurchasingPage() {
             </Button>
             <div className="text-center">
               <p className="text-sm font-semibold">采购仓储</p>
-              <p className="mt-0.5 text-[11px] text-[#e8cfb2]">
+              <p className="mt-0.5 text-[0.6875rem] text-[#e8cfb2]">
                 申请 · 订单 · 收发 · 库存台账
               </p>
             </div>
@@ -1279,7 +1279,7 @@ export default function MobilePurchasingPage() {
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-[#f9eddf] p-3">
-                  <p className="text-[11px] text-[#8f7566]">采购模式</p>
+                  <p className="text-[0.6875rem] text-[#8f7566]">采购模式</p>
                   <p className="mt-1 font-medium">
                     {selectedOrder?.procurementMode === "small_direct"
                       ? "小额直接采购"
@@ -1289,7 +1289,7 @@ export default function MobilePurchasingPage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#f9eddf] p-3">
-                  <p className="text-[11px] text-[#8f7566]">当前状态</p>
+                  <p className="text-[0.6875rem] text-[#8f7566]">当前状态</p>
                   <p className="mt-1 font-medium">
                     {selectedOrder
                       ? orderStatus(selectedOrder.status).label
@@ -1298,7 +1298,7 @@ export default function MobilePurchasingPage() {
                 </div>
               </div>
               <div className="rounded-xl border border-[#ead3bb] bg-white p-3">
-                <p className="text-[11px] text-[#8f7566]">物资说明</p>
+                <p className="text-[0.6875rem] text-[#8f7566]">物资说明</p>
                 <p className="mt-1 font-medium">
                   {selectedOrder?.itemDescription || "采购申请关联订单"}
                 </p>
@@ -1517,7 +1517,7 @@ export default function MobilePurchasingPage() {
               </div>
               <div className="rounded-xl border border-[#ead3bb] bg-[#fffaf4] p-3">
                 <Label>车辆 / 机械配件关联（可选）</Label>
-                <p className="mt-1 text-[11px] leading-4 text-[#8f7566]">
+                <p className="mt-1 text-[0.6875rem] leading-4 text-[#8f7566]">
                   购买车辆或机械零配件时，请关联具体设备。订单结算后，费用会自动归集到对应设备的明细中。
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1695,7 +1695,7 @@ export default function MobilePurchasingPage() {
               </div>
               <div className="border-t border-[#ead3bb] pt-3">
                 <Label>单据照片（采购清单 / 送货单 / 验收单）</Label>
-                <p className="mt-1 text-[11px] leading-4 text-[#8f7566]">
+                <p className="mt-1 text-[0.6875rem] leading-4 text-[#8f7566]">
                   支持后置相机直拍或从手机相册选择；系统会压缩为最长边
                   1920px、JPEG 质量 0.82，压缩后单张不得超过 5MB。
                 </p>
@@ -1790,7 +1790,7 @@ export default function MobilePurchasingPage() {
                 </Select>
                 {smallDirectDraft.hasInvoice ? (
                   <div className="mt-3 space-y-2 border-t border-[#ead3bb] pt-3">
-                    <p className="text-[11px] leading-4 text-[#8f7566]">
+                    <p className="text-[0.6875rem] leading-4 text-[#8f7566]">
                       发票支持相机直拍、从手机相册选择，电子发票也可单独选择
                       PDF（不超过
                       15MB）。保存采购订单前必须关联其中一份发票附件。
@@ -1812,7 +1812,7 @@ export default function MobilePurchasingPage() {
                           }}
                         />
                         <Camera className="h-4 w-4 text-[#8a4b25]" />
-                        <span className="mt-1 text-[11px] font-medium text-[#8a4b25]">
+                        <span className="mt-1 text-[0.6875rem] font-medium text-[#8a4b25]">
                           拍摄发票
                         </span>
                       </label>
@@ -1831,7 +1831,7 @@ export default function MobilePurchasingPage() {
                           }}
                         />
                         <ImagePlus className="h-4 w-4 text-[#8a4b25]" />
-                        <span className="mt-1 text-[11px] font-medium text-[#8a4b25]">
+                        <span className="mt-1 text-[0.6875rem] font-medium text-[#8a4b25]">
                           手机相册
                         </span>
                       </label>
@@ -1850,7 +1850,7 @@ export default function MobilePurchasingPage() {
                           }}
                         />
                         <ReceiptText className="h-4 w-4 text-[#8a4b25]" />
-                        <span className="mt-1 text-[11px] font-medium text-[#8a4b25]">
+                        <span className="mt-1 text-[0.6875rem] font-medium text-[#8a4b25]">
                           电子 PDF
                         </span>
                       </label>
@@ -1896,7 +1896,7 @@ export default function MobilePurchasingPage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="mt-2 text-[11px] leading-4 text-[#8f7566]">
+                  <p className="mt-2 text-[0.6875rem] leading-4 text-[#8f7566]">
                     默认不添加发票；如后续取得发票，请在“结算与票据”补传并绑定原订单，不要重新录单造成重复费用。
                   </p>
                 )}
@@ -2166,7 +2166,7 @@ export default function MobilePurchasingPage() {
                   </div>
                   <section className="rounded-xl border border-dashed border-[#d6ae8e] bg-[#fffaf4] p-3">
                     <Label>入库验收凭证（建议上传）</Label>
-                    <p className="mt-1 text-[11px] leading-4 text-[#8f7566]">
+                    <p className="mt-1 text-[0.6875rem] leading-4 text-[#8f7566]">
                       支持拍摄送货单、签收单、验收照片，或从手机相册选择；图片压缩为
                       JPG 后受控归档并与本次入库流水绑定。
                     </p>
@@ -2187,7 +2187,7 @@ export default function MobilePurchasingPage() {
                           }}
                         />
                         <Camera className="h-4 w-4 text-[#8a4b25]" />
-                        <span className="mt-1 text-[11px] font-medium text-[#8a4b25]">
+                        <span className="mt-1 text-[0.6875rem] font-medium text-[#8a4b25]">
                           拍摄入库凭证
                         </span>
                       </label>
@@ -2206,7 +2206,7 @@ export default function MobilePurchasingPage() {
                           }}
                         />
                         <ImagePlus className="h-4 w-4 text-[#8a4b25]" />
-                        <span className="mt-1 text-[11px] font-medium text-[#8a4b25]">
+                        <span className="mt-1 text-[0.6875rem] font-medium text-[#8a4b25]">
                           从手机相册选择
                         </span>
                       </label>

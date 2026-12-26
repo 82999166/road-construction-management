@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { build } from "esbuild";
 
@@ -374,7 +376,7 @@ describe("0101工程量明细严格受控迁移：离线精确SQL模拟，非真
     expect(await runTakeoffDetailsMigration("offline-drizzle", options)).toMatchObject({ ok: true, appliedStatements: 3 });
     expect(await runTakeoffDetailsMigration("offline-drizzle", options)).toMatchObject({ appliedStatements: 0, skippedStatements: 3 });
     expect(await runTakeoffDetailsMigration("offline-drizzle", { ...options, verifyOnly: true })).toMatchObject({ verifyOnly: true, appliedStatements: 0 });
-    expect(readFile).toHaveBeenCalledWith("offline-drizzle/" + approved.file);
+    expect(readFile).toHaveBeenCalledWith(join("offline-drizzle", approved.file));
     expect(createConnection).toHaveBeenCalledWith(options.databaseUrl); expect(db.end).toHaveBeenCalledTimes(3);
     expect(readFile.mock.invocationCallOrder[0]).toBeLessThan(createConnection.mock.invocationCallOrder[0]);
     const tidb = fakeDb({ present: [0, 1, 2], version: "8.0.11-TiDB-v8.5.0" });
@@ -418,9 +420,9 @@ describe("0101工程量明细严格受控迁移：离线精确SQL模拟，非真
       expect(() => parseTakeoffDetailsMigrationArguments(args)).toThrow("INVALID_CONFIGURATION");
   });
   it("CLI无效参数早于.env/连接，错误输出不含URL/驱动详情并明确隐式提交", () => {
-    const runner = new URL("../scripts/apply-takeoff-details-migration.mjs", import.meta.url);
+    const runner = fileURLToPath(new URL("../scripts/apply-takeoff-details-migration.mjs", import.meta.url));
     // Invalid arguments ensure early rejection BEFORE dotenv load, hash I/O or a real connection.
-    const result = spawnSync(process.execPath, [runner.pathname, "--no-lock"], {
+    const result = spawnSync(process.execPath, [runner, "--no-lock"], {
       encoding: "utf8", env: { ...process.env, DATABASE_URL: "mysql://SECRET_MUST_NOT_APPEAR@invalid/offline" }, timeout: 10000,
     });
     expect(result.status).toBe(1); expect(result.stdout).toBe("");
@@ -428,7 +430,7 @@ describe("0101工程量明细严格受控迁移：离线精确SQL模拟，非真
     expect(result.stderr).not.toMatch(/SECRET_MUST_NOT_APPEAR|mysql:\/\/|ER_|stack|at file:/);
   });
   it("真实esbuild ESM bundle导入只暴露API，不误触runner CLI或数据库连接", async () => {
-    const runner = new URL("../scripts/apply-takeoff-details-migration.mjs", import.meta.url).pathname;
+    const runner = fileURLToPath(new URL("../scripts/apply-takeoff-details-migration.mjs", import.meta.url));
     const bundle = await build({
       stdin: { contents: 'import { runTakeoffDetailsMigration } from ' + JSON.stringify(runner) + '; console.log("OFFLINE_BUNDLE_API:" + typeof runTakeoffDetailsMigration);',
         resolveDir: process.cwd(), sourcefile: "controlled-migration-runner.bundle.mjs" },

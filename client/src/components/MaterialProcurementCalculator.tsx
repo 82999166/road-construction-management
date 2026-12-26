@@ -163,7 +163,7 @@ function formatQuantity(value: number) {
 }
 
 function Field({ label, value, onChange, suffix, step = "0.01", max, disabled = false, hint }: { label: string; value: string; onChange: (value: string) => void; suffix?: string; step?: string; max?: number; disabled?: boolean; hint?: string }) {
-  return <label className="block text-xs font-medium text-[#6d5749]"><span>{label}</span><div className="mt-1 flex items-center gap-2"><Input aria-label={label} type="number" min="0" max={max} step={step} value={value} disabled={disabled} onChange={event => onChange(event.target.value)} className="border-[#e6d5c2] bg-white disabled:bg-[#f2f4f3] disabled:text-[#73847d]" />{suffix ? <span className="w-16 shrink-0 text-right text-xs font-normal text-[#927565]">{suffix}</span> : null}</div>{hint ? <span className="mt-1 block text-[11px] font-normal leading-4 text-[#8b776c]">{hint}</span> : null}</label>;
+  return <label className="block text-xs font-medium text-[#6d5749]"><span>{label}</span><div className="mt-1 flex items-center gap-2"><Input aria-label={label} type="number" min="0" max={max} step={step} value={value} disabled={disabled} onChange={event => onChange(event.target.value)} className="border-[#e6d5c2] bg-white disabled:bg-[#f2f4f3] disabled:text-[#73847d]" />{suffix ? <span className="w-16 shrink-0 text-right text-xs font-normal text-[#927565]">{suffix}</span> : null}</div>{hint ? <span className="mt-1 block text-[0.6875rem] font-normal leading-4 text-[#8b776c]">{hint}</span> : null}</label>;
 }
 
 function TextField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
@@ -171,7 +171,7 @@ function TextField({ label, value, onChange }: { label: string; value: string; o
 }
 
 function SelectField({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (value: string) => void; options: Array<[string, string]>; hint?: string }) {
-  return <label className="block text-xs font-medium text-[#6d5749]"><span>{label}</span><select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-[#e6d5c2] bg-white px-3 text-sm text-[#4d3023] outline-none focus:ring-2 focus:ring-[#b86735]">{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select>{hint ? <span className="mt-1 block text-[11px] font-normal leading-4 text-[#8b776c]">{hint}</span> : null}</label>;
+  return <label className="block text-xs font-medium text-[#6d5749]"><span>{label}</span><select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-[#e6d5c2] bg-white px-3 text-sm text-[#4d3023] outline-none focus:ring-2 focus:ring-[#b86735]">{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select>{hint ? <span className="mt-1 block text-[0.6875rem] font-normal leading-4 text-[#8b776c]">{hint}</span> : null}</label>;
 }
 
 function SummaryRow({ label, value, emphasis = false }: { label: string; value: string; emphasis?: boolean }) {
@@ -180,7 +180,7 @@ function SummaryRow({ label, value, emphasis = false }: { label: string; value: 
 
 function MetricCard({ label, value, subtext, tone = "green" }: { label: string; value: string; subtext: string; tone?: "green" | "blue" | "amber" }) {
   const tones = { green: "border-[#cfe4d9] bg-[#f5fbf8] text-[#235d43]", blue: "border-[#d5e5ee] bg-[#f6fbfe] text-[#24516b]", amber: "border-[#ead8c1] bg-[#fffaf4] text-[#784b2f]" };
-  return <div className={`rounded-2xl border p-3 ${tones[tone]}`}><p className="text-[11px] font-medium opacity-75">{label}</p><p className="mt-1 text-lg font-semibold tracking-tight">{value}</p><p className="mt-1 text-[11px] leading-4 opacity-70">{subtext}</p></div>;
+  return <div className={`rounded-2xl border p-3 ${tones[tone]}`}><p className="text-[0.6875rem] font-medium opacity-75">{label}</p><p className="mt-1 text-lg font-semibold tracking-tight">{value}</p><p className="mt-1 text-[0.6875rem] leading-4 opacity-70">{subtext}</p></div>;
 }
 
 export default function MaterialProcurementCalculator() {

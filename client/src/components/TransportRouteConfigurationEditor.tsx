@@ -380,7 +380,7 @@ export function TransportRouteConfigurationEditor({
                             {site.unloadGeofenceEnabled ? "硬拦截" : "仅提示"}）
                           </p>
                         ) : null}
-                        <p className="mt-1 text-[11px] text-slate-400">
+                        <p className="mt-1 text-[0.6875rem] text-slate-400">
                           状态：{site.status === "active" ? "启用" : "停用"} ·
                           现场管理员：{site.administratorName || "未配置"}
                         </p>

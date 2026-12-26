@@ -538,7 +538,7 @@ export function EvidenceWorkspace({
                         </span>
                       </span>
                       <button
-                        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#276da7]"
+                        className="inline-flex min-h-10 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-[#276da7]"
                         disabled={!locationEnabled || reverseGeocode.isPending}
                         onClick={requestCoordinates}
                       >
@@ -561,7 +561,7 @@ export function EvidenceWorkspace({
                         antiCounterfeit: "防伪编号：归档时生成",
                       })[field])}
                     />
-                    <p className="mt-2 text-[11px] leading-4 text-slate-500">水印布局预览；时间和防伪编号在归档时记录。历史照片不改写。</p>
+                    <p className="mt-2 text-[0.6875rem] leading-4 text-slate-500">水印布局预览；时间和防伪编号在归档时记录。历史照片不改写。</p>
                   </div>
                 </CardContent>
               </Card>
@@ -570,7 +570,7 @@ export function EvidenceWorkspace({
                   <div className="flex items-end justify-between gap-3">
                     <div>
                       <Label>现场影像</Label>
-                      <p className="mt-1 text-[11px] text-[#80685b]">
+                      <p className="mt-1 text-[0.6875rem] text-[#80685b]">
                         可连续添加多张；每张将固化管理员、项目、定位、日期、时间与天气水印。
                       </p>
                     </div>
@@ -600,7 +600,7 @@ export function EvidenceWorkspace({
                           : "拍摄或选择 JPG、PNG 影像"
                         : "影像采集连接器已停用"}
                     </span>
-                    <span className="mt-1 text-[11px] text-[#765544]">
+                    <span className="mt-1 text-[0.6875rem] text-[#765544]">
                       单张不超过 8MB，单次最多 12 张
                     </span>
                   </label>
@@ -689,13 +689,13 @@ export function EvidenceWorkspace({
                                 <p className="text-sm font-semibold text-[#5f3625]">
                                   {sourceLabel} · 取证记录 #{item.id}
                                 </p>
-                                <p className="mt-1 text-[10px] text-[#9d8574]">
+                                <p className="mt-1 text-[0.625rem] text-[#9d8574]">
                                   归档时间：
                                   {formatCapturedTime(item.capturedAt)}
                                 </p>
                               </div>
                               <span
-                                className={`max-w-full rounded-full px-2 py-1 text-[10px] font-semibold ${item.sourceAssociationStatus === "referenced" ? "bg-[#e5f4e9] text-[#30714b]" : "bg-[#f9eddf] text-[#8a4b25]"}`}
+                                className={`max-w-full rounded-full px-2 py-1 text-[0.625rem] font-semibold ${item.sourceAssociationStatus === "referenced" ? "bg-[#e5f4e9] text-[#30714b]" : "bg-[#f9eddf] text-[#8a4b25]"}`}
                               >
                                 {evidenceAssociationLabel(item.sourceAssociationStatus)}
                               </span>
@@ -705,7 +705,7 @@ export function EvidenceWorkspace({
                             </p>
                             <EvidenceAssociationSummary record={item} />
                             {item.ocrResult ? (
-                              <div className="rounded-lg bg-[#f9eddf] p-2 text-[10px] leading-4 text-[#704b38]">
+                              <div className="rounded-lg bg-[#f9eddf] p-2 text-[0.625rem] leading-4 text-[#704b38]">
                                 <p className="flex items-center gap-1 font-semibold text-[#905027]">
                                   <ReceiptText className="h-3 w-3" />
                                   OCR 结果 · 需人工复核
@@ -721,7 +721,7 @@ export function EvidenceWorkspace({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 w-full border-[#d6ae8e] px-2 text-[10px] text-[#8a4b25] hover:bg-[#fff3e5]"
+                                className="h-7 w-full border-[#d6ae8e] px-2 text-[0.625rem] text-[#8a4b25] hover:bg-[#fff3e5]"
                                 disabled={runOcr.isPending}
                                 onClick={() => runOcr.mutate({ id: item.id })}
                               >
@@ -732,7 +732,7 @@ export function EvidenceWorkspace({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 w-full border-[#e8c2bc] px-2 text-[10px] text-[#a44336] hover:bg-[#fff2f0]"
+                                className="h-7 w-full border-[#e8c2bc] px-2 text-[0.625rem] text-[#a44336] hover:bg-[#fff2f0]"
                                 disabled={!canRequestEvidenceDeletion(item) || evidence.isFetching || evidence.isError || removeEvidence.isPending}
                                 onClick={() => {
                                   if (!canRequestEvidenceDeletion(item) || evidence.isFetching || evidence.isError || removeEvidence.isPending || deletionSubmittingRef.current) return;
@@ -819,18 +819,18 @@ export function EvidenceWorkspace({
               onClick={() => navigate("/mobile")}
             >
               <LayoutDashboard className="h-5 w-5" />
-              <span className="text-[10px]">工作台</span>
+              <span className="text-[0.625rem]">工作台</span>
             </button>
             <button className="flex flex-col items-center gap-1 px-3 py-1 text-[#9f582b]">
               <Camera className="h-5 w-5" />
-              <span className="text-[10px] font-medium">取证</span>
+              <span className="text-[0.625rem] font-medium">取证</span>
             </button>
             <button
               className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
               onClick={() => navigate("/mobile/profile")}
             >
               <UserRound className="h-5 w-5" />
-              <span className="text-[10px]">我的</span>
+              <span className="text-[0.625rem]">我的</span>
             </button>
           </nav>
         ) : null}

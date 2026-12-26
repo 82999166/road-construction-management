@@ -178,9 +178,9 @@ function DataButton({
       onClick={onClick}
       className="group w-full rounded-sm border border-cyan-300/15 bg-[#071832]/80 px-3 py-3 text-left transition hover:border-cyan-300/60 hover:bg-[#0d2855]"
     >
-      <p className="text-[11px] tracking-[0.08em] text-blue-100/65">{label}</p>
+      <p className="text-[0.6875rem] tracking-[0.08em] text-blue-100/65">{label}</p>
       <p className={`mt-1 text-lg font-bold tabular-nums ${color}`}>{value}</p>
-      <p className="mt-1 flex items-center gap-1 text-[10px] text-cyan-100/45">
+      <p className="mt-1 flex items-center gap-1 text-[0.625rem] text-cyan-100/45">
         {hint}
         <ArrowUpRight className="h-3 w-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </p>
@@ -343,13 +343,13 @@ export default function OperatingCommandCenter({
                 <div className="absolute left-[10%] top-[56%] h-1 w-[79%] -rotate-[13deg] bg-gradient-to-r from-cyan-300 via-blue-200 to-cyan-300 shadow-[0_0_14px_rgba(67,217,255,.9)]" />
                 <div className="absolute left-[12%] top-[47%] h-5 w-5 rounded-full border-2 border-cyan-200 bg-[#0c2e57] shadow-[0_0_16px_rgba(67,217,255,.9)]" />
                 <div className="absolute right-[10%] top-[26%] h-5 w-5 rounded-full border-2 border-amber-200 bg-[#3b2e20] shadow-[0_0_16px_rgba(255,203,102,.8)]" />
-                <div className="absolute left-[25%] top-[29%] text-[10px] text-cyan-100/70">
+                <div className="absolute left-[25%] top-[29%] text-[0.625rem] text-cyan-100/70">
                   施工起点
                 </div>
-                <div className="absolute right-[9%] top-[14%] text-[10px] text-amber-100/80">
+                <div className="absolute right-[9%] top-[14%] text-[0.625rem] text-amber-100/80">
                   计量节点
                 </div>
-                <div className="absolute bottom-3 left-3 rounded border border-cyan-300/25 bg-[#061733]/80 px-2 py-1 text-[10px] text-cyan-100">
+                <div className="absolute bottom-3 left-3 rounded border border-cyan-300/25 bg-[#061733]/80 px-2 py-1 text-[0.625rem] text-cyan-100">
                   以项目施工日报、计量与运输真实台账汇总
                 </div>
               </div>
@@ -382,7 +382,7 @@ export default function OperatingCommandCenter({
                         ? "—"
                         : `${progress.toFixed(1)}%`}
                     </p>
-                    <p className="mt-1 text-[10px] tracking-[0.18em] text-cyan-200">
+                    <p className="mt-1 text-[0.625rem] tracking-[0.18em] text-cyan-200">
                       项目进度
                     </p>
                   </div>
@@ -445,7 +445,7 @@ export default function OperatingCommandCenter({
                   {currency(data.resources.dailyWageActualAmount)}
                 </b>
               </div>
-              <p className="text-[10px] leading-4 text-cyan-100/45">
+              <p className="text-[0.625rem] leading-4 text-cyan-100/45">
                 本卡反映劳务执行台账，不与月度费用付款合计相加。
               </p>
               <button
@@ -492,7 +492,7 @@ export default function OperatingCommandCenter({
                     key={item.category}
                     className="group flex flex-1 flex-col items-center gap-1"
                   >
-                    <span className="text-[9px] text-cyan-100/55">
+                    <span className="text-[0.5625rem] text-cyan-100/55">
                       {currency(item.amount)}
                     </span>
                     <div
@@ -501,7 +501,7 @@ export default function OperatingCommandCenter({
                         height: `${Math.max(10, (Number(item.amount) / maxCategoryAmount) * 46)}px`,
                       }}
                     />
-                    <span className="max-w-full truncate text-[9px] text-cyan-100/70">
+                    <span className="max-w-full truncate text-[0.5625rem] text-cyan-100/70">
                       {index + 1}.{item.category}
                     </span>
                   </div>
@@ -544,27 +544,27 @@ export default function OperatingCommandCenter({
           >
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded border border-amber-300/25 bg-[#071832]/80 px-3 py-2">
-                <p className="text-[11px] text-cyan-100/65">
+                <p className="text-[0.6875rem] text-cyan-100/65">
                   已核定应付/成本合计
                 </p>
                 <b className="mt-1 block text-lg tabular-nums text-amber-200">
                   {currency(totalAccrualAmount)}
                 </b>
-                <p className="mt-1 text-[10px] text-cyan-100/45">
+                <p className="mt-1 text-[0.625rem] text-cyan-100/45">
                   核定应付或成本口径
                 </p>
               </div>
               <div className="rounded border border-emerald-300/25 bg-[#071832]/80 px-3 py-2">
-                <p className="text-[11px] text-cyan-100/65">实际付款合计</p>
+                <p className="text-[0.6875rem] text-cyan-100/65">实际付款合计</p>
                 <b className="mt-1 block text-lg tabular-nums text-emerald-200">
                   {currency(totalCashAmount)}
                 </b>
-                <p className="mt-1 text-[10px] text-cyan-100/45">
+                <p className="mt-1 text-[0.625rem] text-cyan-100/45">
                   已登记实际付款口径
                 </p>
               </div>
             </div>
-            <p className="mt-2 text-[10px] leading-4 text-cyan-100/55">
+            <p className="mt-2 text-[0.625rem] leading-4 text-cyan-100/55">
               两项为不同口径，不相加；仅展示金额与来源单据数量，不展示账户或付款账号信息。
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -588,7 +588,7 @@ export default function OperatingCommandCenter({
                       </p>
                       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-cyan-300 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </div>
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-[0.625rem]">
                       <div>
                         <p className="text-cyan-100/50">核定应付/成本</p>
                         <b className="mt-0.5 block tabular-nums text-amber-200">
@@ -602,7 +602,7 @@ export default function OperatingCommandCenter({
                         </b>
                       </div>
                     </div>
-                    <p className="mt-2 min-h-4 text-[10px] leading-4 text-cyan-100/50">
+                    <p className="mt-2 min-h-4 text-[0.625rem] leading-4 text-cyan-100/50">
                       {hasRecord
                         ? `应付/成本来源 ${accrualCount} 单 · 付款来源 ${cashCount} 单${sourceHint ? ` · ${sourceHint}` : ""}`
                         : "暂无有效真实记录"}
@@ -619,7 +619,7 @@ export default function OperatingCommandCenter({
           >
             <div className="overflow-x-auto">
               <div className="min-w-[620px]">
-                <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr] border-b border-cyan-300/20 px-3 pb-2 text-[11px] tracking-[0.1em] text-cyan-100/55">
+                <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr] border-b border-cyan-300/20 px-3 pb-2 text-[0.6875rem] tracking-[0.1em] text-cyan-100/55">
                   <span>成本类别</span>
                   <span className="text-right">有效支出</span>
                   <span className="text-right">待付金额</span>
@@ -655,7 +655,7 @@ export default function OperatingCommandCenter({
           </CommandPanel>
         </div>
 
-        <p className="mt-3 flex items-center gap-1 text-[10px] text-cyan-100/45">
+        <p className="mt-3 flex items-center gap-1 text-[0.625rem] text-cyan-100/45">
           <ClipboardCheck className="h-3.5 w-3.5" />
           金额单位：元；所有数据均由当前项目与期间范围内的真实业务台账服务端聚合。工程线路为大屏视觉承载，不代表地图、坐标或未录入的施工节点。
         </p>

@@ -29,16 +29,16 @@ CREATE TABLE `financial_invoice_originals` (
   CONSTRAINT `financial_invoice_originals_evidence_fk` FOREIGN KEY (`evidenceId`) REFERENCES `evidence_records` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `financial_invoice_originals_creator_fk` FOREIGN KEY (`createdBy`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `financial_invoice_originals_red_flush_fk` FOREIGN KEY (`redFlushOriginalId`) REFERENCES `financial_invoice_originals` (`id`) ON DELETE RESTRICT
-);
-CREATE INDEX `financial_invoice_originals_status_date_index` ON `financial_invoice_originals` (`status`,`issuedAt`);
-CREATE INDEX `financial_invoice_originals_evidence_index` ON `financial_invoice_originals` (`evidenceId`);
-CREATE INDEX `financial_invoice_originals_red_flush_index` ON `financial_invoice_originals` (`redFlushOriginalId`);
+);--> statement-breakpoint
+CREATE INDEX `financial_invoice_originals_status_date_index` ON `financial_invoice_originals` (`status`,`issuedAt`);--> statement-breakpoint
+CREATE INDEX `financial_invoice_originals_evidence_index` ON `financial_invoice_originals` (`evidenceId`);--> statement-breakpoint
+CREATE INDEX `financial_invoice_originals_red_flush_index` ON `financial_invoice_originals` (`redFlushOriginalId`);--> statement-breakpoint
 
 ALTER TABLE `financial_invoices`
   ADD COLUMN `originalId` bigint NULL,
   ADD COLUMN `allocatedAmount` decimal(16,2) NOT NULL DEFAULT '0.00',
   ADD COLUMN `allocationPurpose` enum('expense_deduction','reimbursement','income_collection','reference_only') NOT NULL DEFAULT 'expense_deduction',
-  ADD COLUMN `allocationStatus` enum('active','void','red_flushed','legacy_review') NOT NULL DEFAULT 'active';
+  ADD COLUMN `allocationStatus` enum('active','void','red_flushed','legacy_review') NOT NULL DEFAULT 'active';--> statement-breakpoint
 
 INSERT INTO `financial_invoice_originals` (
   `originalFingerprint`, `invoiceNo`, `invoiceCode`, `counterpartyName`, `invoiceType`, `direction`,
@@ -49,12 +49,12 @@ SELECT
   MIN(`invoiceNo`), MAX(`invoiceCode`), MIN(`counterpartyName`), MIN(`invoiceType`), MIN(`direction`),
   MAX(`amount`), MAX(`taxAmount`), MAX(`taxRate`), MIN(`issuedAt`), MIN(`evidenceId`), MIN(`status`), MIN(`createdBy`)
 FROM `financial_invoices`
-GROUP BY SHA2(CONCAT_WS('|', COALESCE(`invoiceCode`, ''), `invoiceNo`, `counterpartyName`, `direction`, DATE_FORMAT(`issuedAt`, '%Y-%m-%d'), CAST(`amount` AS CHAR), CAST(`taxAmount` AS CHAR)), 256);
+GROUP BY SHA2(CONCAT_WS('|', COALESCE(`invoiceCode`, ''), `invoiceNo`, `counterpartyName`, `direction`, DATE_FORMAT(`issuedAt`, '%Y-%m-%d'), CAST(`amount` AS CHAR), CAST(`taxAmount` AS CHAR)), 256);--> statement-breakpoint
 
 UPDATE `financial_invoices` fi
 JOIN `financial_invoice_originals` fio ON fio.`originalFingerprint` = SHA2(CONCAT_WS('|', COALESCE(fi.`invoiceCode`, ''), fi.`invoiceNo`, fi.`counterpartyName`, fi.`direction`, DATE_FORMAT(fi.`issuedAt`, '%Y-%m-%d'), CAST(fi.`amount` AS CHAR), CAST(fi.`taxAmount` AS CHAR)), 256)
 SET fi.`originalId` = fio.`id`, fi.`allocatedAmount` = fi.`amount`,
-    fi.`allocationStatus` = CASE WHEN fi.`status` = 'void' THEN 'void' WHEN fi.`status` = 'red_flushed' THEN 'red_flushed' ELSE 'active' END;
+    fi.`allocationStatus` = CASE WHEN fi.`status` = 'void' THEN 'void' WHEN fi.`status` = 'red_flushed' THEN 'red_flushed' ELSE 'active' END;--> statement-breakpoint
 
 UPDATE `financial_invoices` fi
 JOIN (
@@ -66,8 +66,8 @@ JOIN (
   HAVING SUM(allocation.`allocatedAmount`) > original.`totalAmount`
 ) duplicated ON duplicated.`originalId` = fi.`originalId`
 SET fi.`allocationStatus` = 'legacy_review'
-WHERE fi.`allocationStatus` = 'active';
+WHERE fi.`allocationStatus` = 'active';--> statement-breakpoint
 
 ALTER TABLE `financial_invoices`
-  ADD CONSTRAINT `financial_invoices_original_fk` FOREIGN KEY (`originalId`) REFERENCES `financial_invoice_originals` (`id`) ON DELETE RESTRICT;
+  ADD CONSTRAINT `financial_invoices_original_fk` FOREIGN KEY (`originalId`) REFERENCES `financial_invoice_originals` (`id`) ON DELETE RESTRICT;--> statement-breakpoint
 CREATE INDEX `financial_invoices_original_index` ON `financial_invoices` (`originalId`,`allocationStatus`);

@@ -107,4 +107,4 @@ ALTER TABLE `payroll_tax_withholding_entries` ADD CONSTRAINT `payroll_tax_withho
 ALTER TABLE `payroll_tax_withholding_entries` ADD CONSTRAINT `payroll_tax_withholding_creator_fk` FOREIGN KEY (`createdBy`) REFERENCES `users`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX `contract_tax_registrations_project_status_index` ON `contract_tax_registrations` (`projectId`,`status`);--> statement-breakpoint
 CREATE INDEX `cross_region_construction_tax_entity_period_index` ON `cross_region_construction_tax_ledgers` (`taxEntityId`,`period`,`status`);--> statement-breakpoint
-CREATE INDEX `payroll_tax_withholding_project_period_index` ON `payroll_tax_withholding_entries` (`projectId`,`period`,`status`);--> statement-breakpoint
+CREATE INDEX `payroll_tax_withholding_project_period_index` ON `payroll_tax_withholding_entries` (`projectId`,`period`,`status`);

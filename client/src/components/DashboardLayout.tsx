@@ -282,7 +282,7 @@ function DashboardLayoutContent({
                   <span className="block truncate text-sm font-semibold tracking-wide text-white">
                     {title}
                   </span>
-                  <span className="mt-0.5 block text-[10px] font-medium tracking-[0.16em] text-[#9fb1ad]">
+                  <span className="mt-0.5 block text-[0.625rem] font-medium tracking-[0.16em] text-[#9fb1ad]">
                     悦信 · 智慧工程管理
                   </span>
                 </div>
@@ -317,7 +317,7 @@ function DashboardLayoutContent({
                         className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${isExpanded ? "" : "-rotate-90"}`}
                       />
                       <span className="flex-1 truncate">{group.label}</span>
-                      <span className="text-[10px] font-normal tabular-nums text-[#829590]">
+                      <span className="text-[0.625rem] font-normal tabular-nums text-[#829590]">
                         {group.items.length}
                       </span>
                     </button>
@@ -344,7 +344,7 @@ function DashboardLayoutContent({
                                 )
                               }
                               tooltip={item.label}
-                              className="relative h-9 rounded-md px-3 text-[13px] text-slate-300 transition-colors hover:bg-white/10 hover:text-white data-[active=true]:bg-[#263a43] data-[active=true]:font-medium data-[active=true]:text-white data-[active=true]:before:absolute data-[active=true]:before:inset-y-2 data-[active=true]:before:left-0 data-[active=true]:before:w-0.5 data-[active=true]:before:rounded-full data-[active=true]:before:bg-[#f3c64e]"
+                              className="relative h-9 rounded-md px-3 text-[0.8125rem] text-slate-300 transition-colors hover:bg-white/10 hover:text-white data-[active=true]:bg-[#263a43] data-[active=true]:font-medium data-[active=true]:text-white data-[active=true]:before:absolute data-[active=true]:before:inset-y-2 data-[active=true]:before:left-0 data-[active=true]:before:w-0.5 data-[active=true]:before:rounded-full data-[active=true]:before:bg-[#f3c64e]"
                             >
                               <item.icon
                                 aria-hidden="true"

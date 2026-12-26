@@ -234,7 +234,7 @@ export function TransportFreightRuleManager({
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] ${rule.status === "active" ? "bg-emerald-50 text-emerald-700" : rule.status === "draft" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
+                      className={`rounded-full px-2 py-0.5 text-[0.625rem] ${rule.status === "active" ? "bg-emerald-50 text-emerald-700" : rule.status === "draft" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
                     >
                       {rule.status === "active"
                         ? "生效"

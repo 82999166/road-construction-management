@@ -158,7 +158,7 @@ export default function MobileProfilePage() {
         <div className="mobile-viewport-shell mx-auto min-h-screen max-w-xl bg-[#fdf7ee] shadow-[0_0_50px_rgba(74,42,29,.12)]">
           <header className="bg-[#3a2117] px-5 pb-8 pt-6 text-[#fff7ea]">
             <button
-              className="inline-flex items-center gap-1 text-xs text-[#e8cfb2]"
+              className="inline-flex min-h-10 items-center gap-1 text-xs text-[#e8cfb2]"
               onClick={() => navigate("/mobile")}
             >
               <ArrowLeft className="h-4 w-4" />
@@ -176,7 +176,7 @@ export default function MobileProfilePage() {
               </div>
             </div>
           </header>
-          <main className="space-y-4 px-5 py-6">
+          <main className="space-y-4 px-5 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
             {bindingResult === "bound" && (
               <p className="rounded-xl bg-[#e7f4e7] px-3 py-2 text-xs leading-5 text-[#35643a]">
                 公众号通知身份已绑定成功，后续审核、运输和项目提醒将发送到您的微信。

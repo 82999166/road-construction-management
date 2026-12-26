@@ -109,9 +109,16 @@ function predicate(condition: any) {
     /`[^`]+`\.`[^`]+`|@\d+|<>|!=|>=|<=|>|<|=|\(|\)|,|\b(?:and|or|in|is|not|null)\b/gi
   )!;
   let position = 0;
+  const instant = (value: any) =>
+    value instanceof Date
+      ? value.getTime()
+      : typeof value === "string" &&
+          /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
+        ? Date.parse(value.replace(" ", "T") + "Z")
+        : value;
   const equal = (a: any, b: any) =>
     a instanceof Date || b instanceof Date
-      ? new Date(a).getTime() === new Date(b).getTime()
+      ? instant(a) === instant(b)
       : a === b;
   type Filter = (row: any) => boolean;
   const primary = (): Filter => {

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
 describe("自建正式服务器原子发布脚本", () => {
   it("在服务器关闭 SCP/SFTP 时以受控 SSH 下载/校验路径发布，且不移除完整性和回滚保护", () => {

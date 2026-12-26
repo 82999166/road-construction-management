@@ -12,7 +12,20 @@ import "./index.css";
 
 const queryClient = new QueryClient();
 
+/** 仅在构建时显式配置统计服务后加载，避免未配置环境请求占位 URL 产生控制台报错。 */
+function loadConfiguredAnalytics() {
+  const endpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT?.trim();
+  const websiteId = import.meta.env.VITE_ANALYTICS_WEBSITE_ID?.trim();
+  if (!endpoint || !websiteId || endpoint.includes("%VITE_")) return;
+  const script = document.createElement("script");
+  script.defer = true;
+  script.src = `${endpoint.replace(/\/+$/, "")}/umami`;
+  script.dataset.websiteId = websiteId;
+  document.head.appendChild(script);
+}
+
 if (typeof window !== "undefined") {
+  loadConfiguredAnalytics();
   window.addEventListener("unhandledrejection", event => recoverDynamicImportLoadError(event.reason));
   window.addEventListener("error", event => recoverDynamicImportLoadError(event.error ?? event.message));
 }

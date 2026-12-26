@@ -235,7 +235,7 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
     <dl className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
       {items.map(([label, value]) => (
         <div className="min-w-0" key={label}>
-          <dt className="text-[11px] text-slate-500">{label}</dt>
+          <dt className="text-[0.6875rem] text-slate-500">{label}</dt>
           <dd className="mt-1 break-words text-xs font-medium text-slate-800">
             {value || "未登记"}
           </dd>
@@ -353,7 +353,7 @@ function SecondaryPositionPicker({
               type="button"
               size="sm"
               variant="secondary"
-              className="h-7 text-[11px]"
+              className="h-7 text-[0.6875rem]"
               aria-label={`移除兼任${positions.find(item => item.id === id)?.name ?? `岗位 #${id}`}`}
               onClick={() => onChange(selected.filter(value => value !== id))}
             >
@@ -383,7 +383,7 @@ function SecondaryPositionPicker({
               );
               return items.length ? (
                 <div key={category}>
-                  <p className="px-2 py-1 text-[10px] font-semibold text-slate-500">
+                  <p className="px-2 py-1 text-[0.625rem] font-semibold text-slate-500">
                     {positionCategoryLabels[category]}
                   </p>
                   {items.map(item => (
@@ -701,7 +701,7 @@ export default function UnifiedPersonnelDirectory({
         <header className="space-y-3 border-b border-emerald-100 bg-gradient-to-br from-emerald-50/70 to-slate-50 p-3 sm:p-4">
           <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
             <div>
-              <p className="text-[10px] font-semibold tracking-widest text-emerald-700">
+              <p className="text-[0.625rem] font-semibold tracking-widest text-emerald-700">
                 人员管理 / 统一主档
               </p>
               <h2 className="mt-1 flex items-center gap-2 text-base font-bold">
@@ -847,7 +847,7 @@ export default function UnifiedPersonnelDirectory({
         </header>
         <div className="space-y-3 p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[0.6875rem] text-slate-500">
               列表与导出均按当前筛选 · 历史来源档案不按姓名猜测合并
             </p>
             <div className="flex flex-wrap items-center gap-1">
@@ -942,7 +942,7 @@ export default function UnifiedPersonnelDirectory({
           ) : (
             <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200">
               <table className="w-full min-w-[900px] text-left text-xs">
-                <thead className="bg-slate-50 text-[11px] text-slate-500">
+                <thead className="bg-slate-50 text-[0.6875rem] text-slate-500">
                   <tr>
                     {[
                       "姓名 / 编号",
@@ -973,7 +973,7 @@ export default function UnifiedPersonnelDirectory({
                         >
                           {row.name}
                         </button>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[0.625rem] text-slate-400">
                           {row.personNo}
                         </p>
                       </td>
@@ -983,14 +983,14 @@ export default function UnifiedPersonnelDirectory({
                       <td className="max-w-[210px] px-3 py-2.5">
                         <p>{row.positionName || "未设置岗位"}</p>
                         {row.secondaryPositionNames.length > 0 && (
-                          <p className="mt-1 text-[10px] text-slate-500">
+                          <p className="mt-1 text-[0.625rem] text-slate-500">
                             兼任：{row.secondaryPositionNames.join("、")}
                           </p>
                         )}
                       </td>
                       <td className="px-3 py-2.5">
                         <p>{row.projectName || "未分配项目"}</p>
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="mt-0.5 text-[0.625rem] text-slate-500">
                           {row.teamName || "未分配施工队"}
                         </p>
                       </td>
@@ -1005,14 +1005,14 @@ export default function UnifiedPersonnelDirectory({
                         </p>
                         <Badge
                           variant="outline"
-                          className={`mt-1 text-[10px] ${row.employmentStatus === "active" ? "border-emerald-100 text-emerald-700" : "text-slate-500"}`}
+                          className={`mt-1 text-[0.625rem] ${row.employmentStatus === "active" ? "border-emerald-100 text-emerald-700" : "text-slate-500"}`}
                         >
                           {employmentStatusLabels[row.employmentStatus]}
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5">
                         <p>{salaryPayerDescription(row)}</p>
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="mt-0.5 text-[0.625rem] text-slate-500">
                           {salaryPayerTypeOf(row) === "owner"
                             ? "不生成公司工资表"
                             : row.payrollEnabled && row.salaryBasis
@@ -1093,7 +1093,7 @@ export default function UnifiedPersonnelDirectory({
                   取消
                 </Button>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[0.6875rem] text-slate-500">
                 维护人员分类字典不改变账号权限；当前草稿仍保留。
               </p>
             </div>
@@ -1224,7 +1224,7 @@ function PersonnelForm({
         />
       </Field>
       {original && (
-        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-rose-700">
+        <label className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-rose-700">
           <input
             type="checkbox"
             aria-label={`明确清空${label.split("（")[0]}`}
@@ -1318,7 +1318,7 @@ function PersonnelForm({
             {text("emergencyContactName", "紧急联系人")}
             <div className="min-w-0">
               {text("emergencyContactPhone", "紧急联系电话（留空保留）", "tel")}
-              {original && <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-rose-700">
+              {original && <label className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-rose-700">
                 <input type="checkbox" aria-label="明确清空紧急联系电话" checked={draft.clearEmergencyContactPhone} onChange={event => update("clearEmergencyContactPhone", event.target.checked)} />
                 明确清空已登记紧急联系电话
               </label>}
@@ -1379,7 +1379,7 @@ function PersonnelForm({
               </Picker>
             </Field>
             <div className="space-y-2 sm:col-span-2">
-              <p className="text-[11px] leading-5 text-slate-500">
+              <p className="text-[0.6875rem] leading-5 text-slate-500">
                 按岗位字典选择碴土车驾驶员、推土机 /
                 小车驾驶员、公司管理员、劳务、临时工及各种机械驾驶员等实际分类；不会根据空岗位把司机变成管理员。
               </p>
@@ -1421,7 +1421,7 @@ function PersonnelForm({
                 >
                   重试岗位字典
                 </Button>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[0.625rem] text-slate-500">
                   仅维护字典，不改变账号权限
                 </span>
               </div>
@@ -1599,7 +1599,7 @@ function PersonnelForm({
               />
             </Field>
           </div>
-          <p className="mt-3 text-[11px] leading-5 text-slate-500">
+          <p className="mt-3 text-[0.6875rem] leading-5 text-slate-500">
             工资变更新增生效版本，不覆盖历史。已核定、已付款金额不能直接修改；临时工通过现有日结流程，不能重复生成月薪。
           </p>
         </Section>
@@ -1615,7 +1615,7 @@ function PersonnelForm({
           </div>
           <p
             id="personnel-sensitive-help"
-            className="mt-3 text-[11px] leading-5 text-slate-500"
+            className="mt-3 text-[0.6875rem] leading-5 text-slate-500"
           >
             获授权编辑时，手机号、证件号、银行卡完整显示并可修改；未修改或留空均保留已登记值。仅勾选对应清空项并确认保存才删除；取消勾选恢复勾选前的输入。请勿在公共屏幕展示这些资料。
           </p>
@@ -1772,12 +1772,12 @@ function PersonnelDetail({
               </DialogTitle>
               {person && (
                 <>
-                  <Badge variant="outline" className="bg-white text-[10px]">
+                  <Badge variant="outline" className="bg-white text-[0.625rem]">
                     {person.personNo}
                   </Badge>
                   <Badge
                     variant="secondary"
-                    className="bg-emerald-100/70 text-[10px] text-emerald-800"
+                    className="bg-emerald-100/70 text-[0.625rem] text-emerald-800"
                   >
                     {affiliationLabels[person.affiliation]} ·{" "}
                     {employmentStatusLabels[person.employmentStatus]}
@@ -1815,7 +1815,7 @@ function PersonnelDetail({
                       <TabsTrigger
                         key={key}
                         value={key}
-                        className="min-w-0 px-1 py-2 text-[11px] data-[state=active]:text-emerald-800"
+                        className="min-w-0 px-1 py-2 text-[0.6875rem] data-[state=active]:text-emerald-800"
                       >
                         {label}
                       </TabsTrigger>
@@ -1968,7 +1968,7 @@ function PersonnelDetail({
                           displayDate(item.createdAt),
                         ])}
                       />
-                      <p className="text-[11px] leading-5 text-slate-500">
+                      <p className="text-[0.6875rem] leading-5 text-slate-500">
                         按真实来源 ID
                         引入，只对已知明确身份关联；不会根据相同姓名或手机号猜测合并，不重建历史工资。
                       </p>
@@ -2123,7 +2123,7 @@ function PersonnelDetail({
                           `ID ${item.createdBy}`,
                         ])}
                       />
-                      <p className="text-[11px] leading-5 text-slate-500">
+                      <p className="text-[0.6875rem] leading-5 text-slate-500">
                         变更记录按当前授权展示手机号、证件和银行卡原值。
                       </p>
                     </Section>
@@ -2137,7 +2137,7 @@ function PersonnelDetail({
             </div>
           </div>
           <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-slate-50 px-4 py-2">
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[0.625rem] text-slate-500">
               实际付款以财务流水为准 · 详情不代替审批与付款流程
             </span>
             <Button
@@ -2626,11 +2626,11 @@ function PersonnelCompensation({
             </Button>
           </form>
         ) : (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[0.6875rem] text-slate-500">
             请先选择当期公司发薪资格与真实任职日期有交集的工资主体，不能按当前档案指针猜测预支归属。
           </p>
         )}
-        <p className="text-[11px] leading-5 text-slate-500">
+        <p className="text-[0.6875rem] leading-5 text-slate-500">
           当前仅支持预支草稿登记，尚无可用的预支审核、付款或转账入口，不构成审核付款闭环；不自动扣减工资，不将批准或已扣金额视作已付款。
         </p>
       </Section>
@@ -2745,7 +2745,7 @@ function PersonnelResources({
             `事件 #${item.id} · ${beijingTimestamp(item.createdAt)}`,
           ])}
         />
-        <p className="text-[11px] text-slate-500">事件时间是登记时间，不证明实际首次上岗时刻；旧关系基线的生效起点须以原业务责任记录核验。</p>
+        <p className="text-[0.6875rem] text-slate-500">事件时间是登记时间，不证明实际首次上岗时刻；旧关系基线的生效起点须以原业务责任记录核验。</p>
       </Section>
       <Section title="资源换人 · 今日即时生效">
         <form
@@ -3064,7 +3064,7 @@ function DocumentPreview({
   return (
     <div className="space-y-1">
       {preview.isFetching ? (
-        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+        <span className="inline-flex items-center gap-1 text-[0.6875rem] text-slate-500">
           <Loader2 className="size-3 animate-spin" />
           正在获取授权预览
         </span>
@@ -3090,13 +3090,13 @@ function DocumentPreview({
         </button>
       )}
       {preview.error && (
-        <p role="alert" className="text-[10px] text-red-700">
+        <p role="alert" className="text-[0.625rem] text-red-700">
           {preview.error.message}
         </p>
       )}
       {requested && (
         <button
-          className="block text-[10px] text-slate-500 hover:underline"
+          className="block text-[0.625rem] text-slate-500 hover:underline"
           type="button"
           onClick={() => void preview.refetch()}
         >
@@ -3144,14 +3144,14 @@ function InsuranceDocumentPreview({
         </button>
       )}
       {preview.error ? (
-        <p role="alert" className="text-[10px] text-red-700">
+        <p role="alert" className="text-[0.625rem] text-red-700">
           {friendlyPersonnelError(preview.error)}
         </p>
       ) : null}
       {requested ? (
         <button
           type="button"
-          className="block text-[10px] text-slate-500"
+          className="block text-[0.625rem] text-slate-500"
           onClick={() => void preview.refetch()}
         >
           刷新预览授权
@@ -3247,7 +3247,7 @@ function InsuranceRecords({
                 policyId={item.id}
               />
             ) : (
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[0.625rem] text-slate-500">
                 未关联历史保单附件 · 可在本人员文档中上传
               </span>
             )}
@@ -3810,7 +3810,7 @@ function MonthlyPayrollSchedule() {
                   : "启用每月自动生成"}
             </Button>
           </div>
-          <p className="text-[11px] leading-5 text-slate-500">
+          <p className="text-[0.6875rem] leading-5 text-slate-500">
             沿用原自动月薪流程及当前时间配置；不会重复生成已存在工资，不处理临时日结和外部业务费用。测试环境如不支持启用，服务端会明确提示，不伪装成功。
           </p>
         </>

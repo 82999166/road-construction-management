@@ -264,7 +264,7 @@ function ConstructionWorkAreaInputSession({
               >
                 <span className="min-w-0 break-words">
                   {item.workArea}
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
                     已使用 {item.useCount} 次
                   </span>
                 </span>
@@ -274,7 +274,7 @@ function ConstructionWorkAreaInputSession({
               </button>
             ))}
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[0.6875rem] text-muted-foreground">
           仅当前授权项目已保存日报；选择只回填，不自动保存。
         </p>
       </PopoverContent>

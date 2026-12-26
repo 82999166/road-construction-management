@@ -4750,16 +4750,6 @@ export default function AdminPage({
     },
     onError: error => toast.error(getUserFacingErrorMessage(error)),
   });
-  const revokeDriverWechatBinding =
-    trpc.admin.vehicle.revokeDriverWechatBinding.useMutation({
-      onSuccess: async () => {
-        toast.success(
-          "司机微信绑定已解除；司机可在服务号重新发送“绑定”获取新链接"
-        );
-        await Promise.all([vehicles.refetch(), audits.refetch()]);
-      },
-      onError: error => toast.error(getUserFacingErrorMessage(error)),
-    });
   const saveTransportSite = trpc.transport.saveSite.useMutation({
     onSuccess: async () => {
       toast.success("装卸土点已保存");
@@ -7961,7 +7951,7 @@ export default function AdminPage({
                   <div className="mt-3 space-y-2">
                     {groupedRoleTemplates.map(([group, templates]) => (
                       <div key={group}>
-                        <p className="mb-1 text-[11px] font-semibold tracking-wide text-slate-500">
+                        <p className="mb-1 text-[0.6875rem] font-semibold tracking-wide text-slate-500">
                           {group}
                         </p>
                         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -7982,11 +7972,11 @@ export default function AdminPage({
                                 <span className="text-sm font-medium text-slate-800">
                                   {template.name}
                                 </span>
-                                <span className="text-[10px] text-slate-500">
+                                <span className="text-[0.625rem] text-slate-500">
                                   {template.available ? "可用" : "已停用"}
                                 </span>
                               </div>
-                              <p className="mt-1 line-clamp-1 text-[11px] leading-4 text-slate-500">
+                              <p className="mt-1 line-clamp-1 text-[0.6875rem] leading-4 text-slate-500">
                                 {template.summary}
                               </p>
                             </button>
@@ -9463,7 +9453,7 @@ export default function AdminPage({
                               <span className="block text-sm font-medium text-slate-700">
                                 {permission.name}
                               </span>
-                              <span className="mt-1 inline-flex rounded bg-[#edf4f1] px-1.5 py-0.5 text-[11px] font-medium text-[#355c52]">
+                              <span className="mt-1 inline-flex rounded bg-[#edf4f1] px-1.5 py-0.5 text-[0.6875rem] font-medium text-[#355c52]">
                                 操作：
                                 {permissionActionLabels[permission.action] ??
                                   permission.action}
@@ -9810,7 +9800,7 @@ export default function AdminPage({
                                     <span className="block text-sm font-medium text-slate-700">
                                       {permission.name}
                                     </span>
-                                    <span className="mt-1 inline-flex rounded bg-[#edf4f1] px-1.5 py-0.5 text-[11px] font-medium text-[#355c52]">
+                                    <span className="mt-1 inline-flex rounded bg-[#edf4f1] px-1.5 py-0.5 text-[0.6875rem] font-medium text-[#355c52]">
                                       操作：
                                       {permissionActionLabels[
                                         permission.action
@@ -11445,13 +11435,13 @@ export default function AdminPage({
                             <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600">
                               {template.content}
                             </p>
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[0.6875rem] text-slate-500">
                               微信字段：
                               {Object.keys(template.fieldMapping).join("、") ||
                                 "未识别"}
                             </p>
                             {template.eligibilityMessage ? (
-                              <p className="mt-1 text-[11px] leading-5 text-amber-700">
+                              <p className="mt-1 text-[0.6875rem] leading-5 text-amber-700">
                                 {template.eligibilityMessage}
                               </p>
                             ) : null}
@@ -11577,7 +11567,7 @@ export default function AdminPage({
                           </p>
                           {item.templateTitle ? (
                             <p
-                              className={`mt-1 text-[11px] ${item.semanticMismatch ? "text-red-700" : "text-emerald-700"}`}
+                              className={`mt-1 text-[0.6875rem] ${item.semanticMismatch ? "text-red-700" : "text-emerald-700"}`}
                             >
                               当前模板：{item.templateTitle}
                               {item.semanticMismatch
@@ -11585,11 +11575,11 @@ export default function AdminPage({
                                 : ""}
                             </p>
                           ) : (
-                            <p className="mt-1 text-[11px] text-amber-700">
+                            <p className="mt-1 text-[0.6875rem] text-amber-700">
                               请从上方私有模板列表选择该业务模块并点击“绑定并自动映射”。
                             </p>
                           )}
-                          <p className="mt-1 text-[11px] text-slate-500">
+                          <p className="mt-1 text-[0.6875rem] text-slate-500">
                             事件：{item.events.join("、")}
                           </p>
                         </div>
@@ -17835,7 +17825,7 @@ export default function AdminPage({
                                 <p className="font-medium text-[#203c48]">
                                   {record.recordNo}
                                 </p>
-                                <p className="mt-1 text-[11px] text-slate-500">
+                                <p className="mt-1 text-[0.6875rem] text-slate-500">
                                   {displayDate(record.occurredAt)}
                                 </p>
                               </TableCell>
@@ -18774,7 +18764,7 @@ export default function AdminPage({
                                     <p className="font-medium text-[#203c48]">
                                       {expenseCategoryDisplay(item.category)}
                                     </p>
-                                    <p className="mt-1 text-[11px] text-slate-500">
+                                    <p className="mt-1 text-[0.6875rem] text-slate-500">
                                       {expenseSourceDisplay(item.source)}
                                     </p>
                                   </TableCell>
@@ -18782,7 +18772,7 @@ export default function AdminPage({
                                     <p className="font-medium text-slate-800">
                                       {item.documentNo}
                                     </p>
-                                    <p className="mt-1 text-[11px] text-slate-500">
+                                    <p className="mt-1 text-[0.6875rem] text-slate-500">
                                       {displayDate(item.occurredAt)}
                                     </p>
                                   </TableCell>
@@ -19271,10 +19261,10 @@ export default function AdminPage({
                           cells: [
                             <div>
                               <p>{item.recordNo}</p>
-                              <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                              <p className="mt-1 text-[0.6875rem] font-medium text-emerald-700">
                                 {getDieselRecordSourceLabel(item.recordNo, item.machineCostSourceId)}
                               </p>
-                              <p className="mt-1 text-[11px] text-slate-500">
+                              <p className="mt-1 text-[0.6875rem] text-slate-500">
                                 {item.assetName}
                               </p>
                             </div>,

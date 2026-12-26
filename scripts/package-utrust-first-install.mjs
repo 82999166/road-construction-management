@@ -98,7 +98,10 @@ try {
    */
   const archiveFiles = [...packagedFiles.map(({ archiveName }) => archiveName), "manifest.json", readmeFileName];
   if (process.platform === "win32") {
-    execFileSync("tar.exe", ["-a", "-c", "-f", outputFile, ...archiveFiles], { cwd: stagingRoot, stdio: "inherit" });
+    // 固定使用 Windows 自带 bsdtar，避免 Git Bash 等环境把 GNU tar 放在 PATH 前面时误解析盘符。
+    const systemRoot = process.env.SystemRoot || process.env.windir || "C:\\Windows";
+    const windowsTar = join(systemRoot, "System32", "tar.exe");
+    execFileSync(existsSync(windowsTar) ? windowsTar : "tar.exe", ["-a", "-c", "-f", outputFile, ...archiveFiles], { cwd: stagingRoot, stdio: "inherit" });
   } else {
     execFileSync("zip", ["-q", "-r", outputFile, ...archiveFiles], { cwd: stagingRoot, stdio: "inherit" });
   }

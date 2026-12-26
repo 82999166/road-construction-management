@@ -1,3 +1,8 @@
 # Windows CMD launchers require native CRLF line endings. Git's whitespace checker
 # otherwise reports each required carriage return as trailing whitespace on Linux.
 desktop-bridge/*.cmd text eol=crlf -whitespace
+# Keep checked-out bytes identical to the reviewed SQL and bridge manifests.
+drizzle/*.sql text eol=lf
+desktop-bridge/*.ps1 text eol=lf
+desktop-bridge/*.cs text eol=lf
+scripts/*.sh text eol=lf

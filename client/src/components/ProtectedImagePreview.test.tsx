@@ -7,7 +7,7 @@ describe("受控上传照片站内预览", () => {
   it("根据受控MIME或安全文件名识别图片，并以站内img预览", () => {
     expect(source).toContain('mimeType.startsWith("image/")');
     expect(source).toContain("IMAGE_FILE_NAME_PATTERN");
-    expect(source).toContain('<img\n                src={file.url}');
+    expect(source).toMatch(/<img\s+src=\{file\.url\}/);
     expect(source).toContain("站内原图预览，不触发下载");
     expect(source).toContain("站内预览图片：${fileName}");
   });

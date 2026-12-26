@@ -769,7 +769,7 @@ function TaxAccountingHandoffScope({
                                   <p className="font-medium text-slate-800">
                                     {entry.subject}
                                   </p>
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     {
                                       auxiliaryTypeLabel[
                                         entry.entryType as AuxiliaryType
@@ -779,7 +779,7 @@ function TaxAccountingHandoffScope({
                                 </TableCell>
                                 <TableCell>
                                   {entry.period}
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     {sourceDocumentLabel(
                                       entry.sourceType,
                                       entry.sourceId
@@ -788,7 +788,7 @@ function TaxAccountingHandoffScope({
                                 </TableCell>
                                 <TableCell>
                                   {formatMoney(entry.amount)}
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     已确认税额：
                                     {entry.reportedTaxAmount === null
                                       ? "未录入"
@@ -797,7 +797,7 @@ function TaxAccountingHandoffScope({
                                 </TableCell>
                                 <TableCell className="max-w-[260px] whitespace-normal">
                                   {entry.documentReference ?? "待补充"}
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     {entry.notes ?? "—"}
                                   </p>
                                 </TableCell>
@@ -858,7 +858,7 @@ function TaxAccountingHandoffScope({
                                   <p className="font-medium text-slate-800">
                                     {batch.batchNo}
                                   </p>
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     {statusLabel[batch.status] ??
                                       getBusinessStatusLabel(batch.status)}
                                   </p>
@@ -869,13 +869,13 @@ function TaxAccountingHandoffScope({
                                       batch.handoffType as HandoffType
                                     ]
                                   }
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     {batch.recordCount} 行 · CSV
                                   </p>
                                 </TableCell>
                                 <TableCell>
                                   {formatChinaDateTime(batch.generatedAt)}
-                                  <p className="mt-1 text-[11px] text-slate-500">
+                                  <p className="mt-1 text-[0.6875rem] text-slate-500">
                                     SHA-256：{batch.snapshotHash.slice(0, 16)}…
                                   </p>
                                 </TableCell>

@@ -1089,7 +1089,7 @@ export default function TransportTripLedger({
               </p>
             </header>
             <table
-              className={`ledger-freight-print-table ${PRINT_PREVIEW_TABLE_FIT_CLASS} mt-3 text-[10px]`}
+              className={`ledger-freight-print-table ${PRINT_PREVIEW_TABLE_FIT_CLASS} mt-3 text-[0.625rem]`}
             >
               <colgroup>
                 {TRANSPORT_FREIGHT_PRINT_COLUMN_WIDTHS.map((width, index) => (
@@ -1163,7 +1163,7 @@ export default function TransportTripLedger({
                 </tr>
               </tbody>
             </table>
-            <footer className="mt-4 grid grid-cols-2 gap-8 text-[10px]">
+            <footer className="mt-4 grid grid-cols-2 gap-8 text-[0.625rem]">
               <span>制表人：________________</span>
               <span>审核人：________________</span>
             </footer>

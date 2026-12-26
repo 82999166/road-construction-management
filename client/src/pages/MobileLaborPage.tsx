@@ -1134,7 +1134,7 @@ export default function MobileLaborPage() {
             </button>
             <div className="text-center">
               <p className="text-sm font-semibold">劳务工资</p>
-              <p className="mt-0.5 text-[11px] text-[#e8cfb2]">
+              <p className="mt-0.5 text-[0.6875rem] text-[#e8cfb2]">
                 实名制 · 考勤 · 工资核算
               </p>
             </div>
@@ -1160,29 +1160,36 @@ export default function MobileLaborPage() {
         </header>
 
         <main className="space-y-5 px-5 pt-5">
-          <section className="grid grid-cols-[1fr_auto] gap-3 print:hidden">
-            <Select
-              value={selectedProjectId ? String(selectedProjectId) : undefined}
-              onValueChange={value => setProjectId(Number(value))}
-            >
-              <SelectTrigger className="h-11 border-[#e9d8c6] bg-white text-[#4d2e22]">
-                <SelectValue placeholder="选择已授权项目" />
-              </SelectTrigger>
-              <SelectContent>
-                {projectOptions.data?.map(project => (
-                  <SelectItem key={project.id} value={String(project.id)}>
-                    {project.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              aria-label="工资统计期间"
-              className="h-11 w-[112px] border-[#e9d8c6] bg-white text-[#4d2e22]"
-              type="month"
-              value={period}
-              onChange={event => setPeriod(event.target.value)}
-            />
+          <section className="grid grid-cols-1 gap-2 print:hidden">
+            <div className="min-w-0">
+              <Label className="mb-1 block px-1 text-[0.6875rem] font-medium text-[#765544]" htmlFor="labor-project-select">选择项目</Label>
+              <Select
+                value={selectedProjectId ? String(selectedProjectId) : undefined}
+                onValueChange={value => setProjectId(Number(value))}
+              >
+                <SelectTrigger id="labor-project-select" className="h-11 w-full min-w-0 border-[#e9d8c6] bg-white text-[#4d2e22]">
+                  <SelectValue placeholder="选择已授权项目" />
+                </SelectTrigger>
+                <SelectContent>
+                  {projectOptions.data?.map(project => (
+                    <SelectItem key={project.id} value={String(project.id)}>
+                      {project.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0">
+              <Label className="mb-1 block px-1 text-[0.6875rem] font-medium text-[#765544]" htmlFor="labor-period">工资统计期间</Label>
+              <Input
+                id="labor-period"
+                aria-label="工资统计期间"
+                className="h-11 w-full min-w-0 border-[#e9d8c6] bg-white text-[#4d2e22]"
+                type="month"
+                value={period}
+                onChange={event => setPeriod(event.target.value)}
+              />
+            </div>
           </section>
 
           {selectedProjectId ? (
@@ -1268,7 +1275,7 @@ export default function MobileLaborPage() {
                 <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#fff1dd] text-[#b96e34]">
                   <HardHat className="h-6 w-6" />
                 </span>
-                <p className="mt-4 text-[11px] font-medium tracking-[0.16em] text-[#b36c39]">
+                <p className="mt-4 text-[0.6875rem] font-medium tracking-[0.16em] text-[#b36c39]">
                   项目范围保护中
                 </p>
                 <h2 className="mt-1 text-sm font-semibold">
@@ -1327,7 +1334,7 @@ export default function MobileLaborPage() {
                           <p className="truncate text-sm font-semibold">
                             {item.value}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-[#8f7566]">
+                          <p className="mt-0.5 text-[0.6875rem] text-[#8f7566]">
                             {item.label}
                           </p>
                         </div>
@@ -1430,12 +1437,12 @@ export default function MobileLaborPage() {
                                   {worker.realName}
                                 </h3>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] ${identityStatus.className}`}
+                                  className={`rounded-full px-2 py-0.5 text-[0.625rem] ${identityStatus.className}`}
                                 >
                                   {identityStatus.label}
                                 </span>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] ${worker.attendanceStatus === "active" ? "bg-[#e6f1e4] text-[#47754d]" : worker.attendanceStatus === "left" ? "bg-[#eee8e2] text-[#806e60]" : "bg-[#f8ead8] text-[#94603a]"}`}
+                                  className={`rounded-full px-2 py-0.5 text-[0.625rem] ${worker.attendanceStatus === "active" ? "bg-[#e6f1e4] text-[#47754d]" : worker.attendanceStatus === "left" ? "bg-[#eee8e2] text-[#806e60]" : "bg-[#f8ead8] text-[#94603a]"}`}
                                 >
                                   {worker.attendanceStatus === "active"
                                     ? "在场"
@@ -1468,7 +1475,7 @@ export default function MobileLaborPage() {
                               ) : null}
                             </div>
                           </div>
-                          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-[#fcf8f2] px-3 py-2.5 text-[11px] text-[#765a49]">
+                          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-[#fcf8f2] px-3 py-2.5 text-[0.6875rem] text-[#765a49]">
                             <span>
                               身份证：{worker.identityNoMasked || "未录入"}
                             </span>
@@ -1522,7 +1529,7 @@ export default function MobileLaborPage() {
                             <h3 className="text-sm font-semibold">
                               {record.workerName}
                             </h3>
-                            <span className="text-[11px] text-[#8f7566]">
+                            <span className="text-[0.6875rem] text-[#8f7566]">
                               {record.teamName || "未分班组"}
                             </span>
                           </div>
@@ -1537,7 +1544,7 @@ export default function MobileLaborPage() {
                                   : "导入"}
                           </p>
                           {record.note ? (
-                            <p className="mt-1 text-[11px] leading-4 text-[#846653]">
+                            <p className="mt-1 text-[0.6875rem] leading-4 text-[#846653]">
                               备注：{record.note}
                             </p>
                           ) : null}
@@ -1549,7 +1556,7 @@ export default function MobileLaborPage() {
                               + {formatQuantity(record.overtimeHours)}h 加班
                             </span>
                           </p>
-                          <p className="mt-1 text-[10px] text-[#7a675a]">
+                          <p className="mt-1 text-[0.625rem] text-[#7a675a]">
                             {record.status === "confirmed"
                               ? "已确认"
                               : record.status === "locked"
@@ -1694,7 +1701,7 @@ export default function MobileLaborPage() {
                                 ) : null}
                                 {item.status === "approved" &&
                                 canReviewDailyWage ? (
-                                  <p className="self-center text-[11px] text-[#3e746a]">
+                                  <p className="self-center text-[0.6875rem] text-[#3e746a]">
                                     请在 PC 财务台账上传凭证后分笔登记付款
                                   </p>
                                 ) : null}
@@ -1731,7 +1738,7 @@ export default function MobileLaborPage() {
                                   {statement.workerName}
                                 </h3>
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] ${status.className}`}
+                                  className={`rounded-full px-2 py-0.5 text-[0.625rem] ${status.className}`}
                                 >
                                   {status.label}
                                 </span>
@@ -1741,7 +1748,7 @@ export default function MobileLaborPage() {
                                 {statement.bankAccountMasked || "未录入"}
                               </p>
                               {statement.paymentReference ? (
-                                <p className="mt-1 text-[10px] text-[#8f7566]">
+                                <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                                   付款凭证：{statement.paymentReference}
                                 </p>
                               ) : null}
@@ -1750,7 +1757,7 @@ export default function MobileLaborPage() {
                               <p className="text-base font-semibold text-[#75351e]">
                                 {formatMoney(statement.actualAmount)}
                               </p>
-                              <p className="mt-1 text-[10px] text-[#8f7566]">
+                              <p className="mt-1 text-[0.625rem] text-[#8f7566]">
                                 应发 {formatMoney(statement.payableAmount)} · 扣{" "}
                                 {formatMoney(statement.deductionAmount)}
                               </p>
@@ -1840,25 +1847,25 @@ export default function MobileLaborPage() {
             onClick={() => navigate(MOBILE_LABOR_BOTTOM_NAVIGATION.workbench)}
           >
             <ContactRound className="h-5 w-5" />
-            <span className="text-[10px]">工作台</span>
+            <span className="text-[0.625rem]">工作台</span>
           </button>
           <button className="flex flex-col items-center gap-1 px-3 py-1 text-[#9f582b]">
             <WalletCards className="h-5 w-5" />
-            <span className="text-[10px] font-medium">劳务工资</span>
+            <span className="text-[0.625rem] font-medium">劳务工资</span>
           </button>
           <button
             className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
             onClick={() => navigate(MOBILE_LABOR_BOTTOM_NAVIGATION.messages)}
           >
             <Bell className="h-5 w-5" />
-            <span className="text-[10px]">消息</span>
+            <span className="text-[0.625rem]">消息</span>
           </button>
           <button
             className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
             onClick={() => navigate(MOBILE_LABOR_BOTTOM_NAVIGATION.profile)}
           >
             <UserRound className="h-5 w-5" />
-            <span className="text-[10px]">我的</span>
+            <span className="text-[0.625rem]">我的</span>
           </button>
         </nav>
       </div>
@@ -2013,7 +2020,7 @@ export default function MobileLaborPage() {
                   />
                 </div>
               </div>
-              <p className="mt-2 text-[11px] leading-4 text-[#846653]">
+              <p className="mt-2 text-[0.6875rem] leading-4 text-[#846653]">
                 标记“已核验”前请先确认身份证资料和已归档证照；系统不显示身份证原文。
               </p>
             </div>
@@ -2133,7 +2140,7 @@ export default function MobileLaborPage() {
                   setCertificateFile(event.target.files?.[0] ?? null)
                 }
               />
-              <p className="text-[11px] text-[#8f7566]">
+              <p className="text-[0.6875rem] text-[#8f7566]">
                 {certificateFile
                   ? `${certificateFile.name} · ${(certificateFile.size / 1024).toFixed(0)} KB`
                   : "未选择文件"}

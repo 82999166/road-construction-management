@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => ({
   list: vi.fn(),
   records: vi.fn(),
   finance: vi.fn(),
+  revoke: vi.fn(),
 }));
 const utils = {
   admin: { vehicle: { list: { invalidate: mock.invalidate } } },
@@ -25,6 +26,9 @@ vi.mock("@/lib/trpc", () => ({
         save: {
           useMutation: () => ({ mutateAsync: mock.save, isPending: false }),
         },
+        revokeDriverWechatBinding: {
+          useMutation: () => ({ mutate: mock.revoke, isPending: false }),
+        },
       },
     },
     vehicleManagement: {
@@ -34,6 +38,9 @@ vi.mock("@/lib/trpc", () => ({
     transport: { listVehicleSummaries: { useQuery: mock.finance } },
     useUtils: () => utils,
   },
+}));
+vi.mock("@/hooks/useManagementPermissions", () => ({
+  useManagementPermissions: () => ({ isSuperAdmin: true, isLoading: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mock.error } }));
 vi.mock("@/components/PersonnelResourceSelect", () => ({

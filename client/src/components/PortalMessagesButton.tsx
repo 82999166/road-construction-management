@@ -39,7 +39,7 @@ function AuthenticatedPortalMessagesButton({
       {hasCount ? (
         <span
           aria-hidden="true"
-          className="rounded-full bg-[#c9854a] px-1.5 text-[10px] text-white"
+          className="rounded-full bg-[#c9854a] px-1.5 text-[0.625rem] text-white"
         >
           {count > 99 ? "99+" : count}
         </span>

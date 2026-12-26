@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useManagementPermissions } from "@/hooks/useManagementPermissions";
 import { BusinessWorkspaceNavigation } from "./BusinessWorkspaceNavigation";
 import { VehicleManagementReport } from "./VehicleManagementReport";
 import VehicleManagementDetail from "./VehicleManagementDetail";
@@ -50,7 +60,12 @@ export default function VehicleManagementWorkspace({
     [period, setPeriod] = useState(() => toDeviceDateInput().slice(0, 7)),
     [from, setFrom] = useState(toDeviceDateInput),
     [to, setTo] = useState(toDeviceDateInput),
-    [history, setHistory] = useState(false);
+    [history, setHistory] = useState(false),
+    [unbindTarget, setUnbindTarget] = useState<{
+      vehicleId: number;
+      plateNo: string;
+    } | null>(null);
+  const { isSuperAdmin } = useManagementPermissions();
   const lastRequest = useRef<number | null>(null),
     utils = trpc.useUtils();
   const list = trpc.vehicleManagement.list.useQuery(
@@ -122,6 +137,21 @@ export default function VehicleManagementWorkspace({
     void utils.vehicleManagement.invalidate();
     void utils.transport.listVehicleSummaries.invalidate();
   }, [utils]);
+  const revokeDriverWechatBinding =
+    trpc.admin.vehicle.revokeDriverWechatBinding.useMutation({
+      onSuccess: async () => {
+        toast.success(
+          "司机微信绑定已解除；司机可在服务号重新发送“绑定”获取新链接"
+        );
+        setUnbindTarget(null);
+        await Promise.all([
+          utils.vehicleManagement.invalidate(),
+          utils.transport.listVehicleSummaries.invalidate(),
+        ]);
+      },
+      onError: error =>
+        toast.error(getUserFacingErrorMessage(error, "解除微信绑定失败")),
+    });
   const scope = `项目：${projectId ? (projects.find(p => p.id === projectId)?.name ?? "所选项目") : "全部授权项目"} · 车牌/所属人/司机：${filters.search || "全部"} · 车型：${filters.type === "all" ? "全部" : vehicleLabel(filters.type)} · 产权：${filters.property === "all" ? "全部" : vehicleLabel(filters.property)} · 状态：${filters.status === "all" ? "全部" : vehicleLabel(filters.status)}`;
   const financeIds = new Set(
     filterVehicleRows(list.data?.items ?? [], {
@@ -412,6 +442,7 @@ export default function VehicleManagementWorkspace({
                   "结算方式",
                   "所属人 / 出租方",
                   "司机",
+                  "司机微信",
                   "技术",
                   "调度",
                   "项目状态",
@@ -428,6 +459,7 @@ export default function VehicleManagementWorkspace({
                   vehicleLabel(v.profile?.settlementMode),
                   v.ownerName,
                   v.driverName,
+                  v.driverWechatBinding ? "微信已绑定" : "微信未绑定",
                   vehicleLabel(v.profile?.technicalStatus),
                   vehicleLabel(v.profile?.dispatchStatus),
                   vehicleLabel(v.profile?.projectStatus),
@@ -435,13 +467,30 @@ export default function VehicleManagementWorkspace({
                 ]),
               }}
               actions={i => (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => open(filtered[i].id)}
-                >
-                  统一车辆详情
-                </Button>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => open(filtered[i].id)}
+                  >
+                    统一车辆详情
+                  </Button>
+                  {isSuperAdmin && filtered[i].driverWechatBinding ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                      onClick={() =>
+                        setUnbindTarget({
+                          vehicleId: filtered[i].id,
+                          plateNo: filtered[i].plateNo,
+                        })
+                      }
+                    >
+                      解绑微信
+                    </Button>
+                  ) : null}
+                </div>
               )}
             />
           )}
@@ -885,6 +934,47 @@ export default function VehicleManagementWorkspace({
           onChanged={changed}
         />
       )}
+      <Dialog
+        open={Boolean(unbindTarget)}
+        onOpenChange={open => {
+          if (!open && !revokeDriverWechatBinding.isPending)
+            setUnbindTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认解除司机微信绑定？</DialogTitle>
+            <DialogDescription className="leading-6">
+              将解除车辆
+              {unbindTarget ? `“${unbindTarget.plateNo}”` : ""}
+              当前司机的微信服务号绑定。司机将无法继续接收该车辆的业务通知或打开微信账单入口，直至重新发送“绑定”获取新链接。车辆档案、历史运单和结算数据不会改变。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={revokeDriverWechatBinding.isPending}
+              onClick={() => setUnbindTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={
+                !unbindTarget || revokeDriverWechatBinding.isPending
+              }
+              onClick={() => {
+                if (unbindTarget)
+                  revokeDriverWechatBinding.mutate({
+                    vehicleId: unbindTarget.vehicleId,
+                  });
+              }}
+            >
+              {revokeDriverWechatBinding.isPending ? "正在解绑…" : "确认解绑"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

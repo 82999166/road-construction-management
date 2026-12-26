@@ -73,7 +73,8 @@ describe("运输北京时间日期及整日范围展示", () => {
     }
     const selection = source("../components/VehicleSettlementSelection.tsx");
     expect(selection).toContain("html(periodDescription)");
-    expect(selection).toContain('"生成前预览",\n          plateNo,\n          periodDescription,');
+    expect(selection).toContain("渣土车结算生成前预览");
+    expect(selection).toContain("html(previewNotice)");
     const settlements = source("../components/TransportVehicleSettlementManager.tsx");
     expect(settlements).toContain("${formatTransportBusinessDate(row.periodStart)} 00:00:00");
     expect(settlements).toContain("${formatTransportBusinessDate(row.periodEnd)} 23:59:59");

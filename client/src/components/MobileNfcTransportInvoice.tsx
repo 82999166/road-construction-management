@@ -311,7 +311,7 @@ export function MobileNfcTransportInvoice({ open, onOpenChange, initialToken, ex
                 <SmartphoneNfc className={`mt-0.5 h-4 w-4 shrink-0 ${readerState === "ready" ? "text-[#2f8051]" : "text-[#286f8f]"}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[#24546b]">{scanStatus}</p>
-                  <p className="mt-1 text-[11px] text-[#658495]">{readerState === "ready" ? "已启动 Android Chrome 页面内读卡。" : readerState === "unsupported" ? "当前浏览器不支持 Web NFC 页面内读取。" : readerState === "blocked" ? "NFC 权限未授权或被浏览器拦截。" : "正在检查 NFC 能力…"}</p>
+                  <p className="mt-1 text-[0.6875rem] text-[#658495]">{readerState === "ready" ? "已启动 Android Chrome 页面内读卡。" : readerState === "unsupported" ? "当前浏览器不支持 Web NFC 页面内读取。" : readerState === "blocked" ? "NFC 权限未授权或被浏览器拦截。" : "正在检查 NFC 能力…"}</p>
                 </div>
               </div>
               {readerState !== "unsupported" ? (

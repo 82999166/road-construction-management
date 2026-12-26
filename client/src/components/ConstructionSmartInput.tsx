@@ -429,7 +429,7 @@ function ConstructionSmartInputSession(props: ConstructionSmartInputProps) {
         </Button>
       </div>
 
-      <label className="flex min-w-0 items-center gap-1.5 text-[11px] text-[#8f7566]">
+      <label className="flex min-w-0 items-center gap-1.5 text-[0.6875rem] text-[#8f7566]">
         <input
           type="checkbox"
           checked={autoHistory}

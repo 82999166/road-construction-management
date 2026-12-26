@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const { forbiddenRealConnection } = vi.hoisted(() => ({ forbiddenRealConnection: vi.fn(async () => { throw new Error("REAL_DATABASE_CONNECTION_FORBIDDEN_IN_OFFLINE_TEST"); }) }));
@@ -108,7 +109,7 @@ describe("0106收方材料费用受控迁移：离线严格契约测试", () => 
   it("run先校验文件再连接，并确保失败也关闭连接", async () => {
     const db = fakeDb(); const createConnection = vi.fn(async () => db); const readFile = vi.fn(async () => source.bytes);
     await expect(runTakeoffMaterialCostMigration("offline-drizzle", { databaseUrl: "mysql://offline", readFile: readFile as any, createConnection: createConnection as any })).resolves.toMatchObject({ appliedStatements: 2 });
-    expect(readFile).toHaveBeenCalledWith("offline-drizzle/0106_takeoff_material_cost.sql"); expect(createConnection).toHaveBeenCalledWith("mysql://offline"); expect(db.end).toHaveBeenCalledOnce();
+    expect(readFile).toHaveBeenCalledWith(join("offline-drizzle", "0106_takeoff_material_cost.sql")); expect(createConnection).toHaveBeenCalledWith("mysql://offline"); expect(db.end).toHaveBeenCalledOnce();
     const noConnection = vi.fn(); await expect(runTakeoffMaterialCostMigration("offline-drizzle", { databaseUrl: "mysql://offline", readFile: (async () => Buffer.from("DROP TABLE users;")) as any, createConnection: noConnection as any })).rejects.toThrow("MIGRATION_SHA_MISMATCH"); expect(noConnection).not.toHaveBeenCalled();
   });
   it("CLI参数只接受目录、verify-only和明确方言", () => {

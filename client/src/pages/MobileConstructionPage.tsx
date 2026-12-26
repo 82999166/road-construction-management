@@ -825,25 +825,25 @@ export default function MobileConstructionPage() {
             onClick={() => navigate("/mobile")}
           >
             <LayoutDashboard className="h-5 w-5" />
-            <span className="text-[10px]">工作台</span>
+            <span className="text-[0.625rem]">工作台</span>
           </button>
           <button className="flex flex-col items-center gap-1 px-3 py-1 text-[#9f582b]">
             <HardHat className="h-5 w-5" />
-            <span className="text-[10px] font-medium">施工</span>
+            <span className="text-[0.625rem] font-medium">施工</span>
           </button>
           <button
             className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
             onClick={() => navigate("/mobile/messages")}
           >
             <Bell className="h-5 w-5" />
-            <span className="text-[10px]">消息</span>
+            <span className="text-[0.625rem]">消息</span>
           </button>
           <button
             className="flex flex-col items-center gap-1 px-3 py-1 text-[#8f7566]"
             onClick={() => navigate("/mobile/profile")}
           >
             <UserRound className="h-5 w-5" />
-            <span className="text-[10px]">我的</span>
+            <span className="text-[0.625rem]">我的</span>
           </button>
         </nav>
       </div>
@@ -879,7 +879,7 @@ export default function MobileConstructionPage() {
                     }))
                   }
                 />
-                <p className="mt-1 text-[11px] text-[#8f7566]">
+                <p className="mt-1 text-[0.6875rem] text-[#8f7566]">
                   {formatReportDateTime(reportCapturedAt)}
                 </p>
               </div>
@@ -915,7 +915,7 @@ export default function MobileConstructionPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="mt-1 text-[11px] leading-4 text-[#47744d]">
+                <p className="mt-1 text-[0.6875rem] leading-4 text-[#47744d]">
                   {weatherStatus}
                 </p>
               </div>
@@ -1070,7 +1070,7 @@ export default function MobileConstructionPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <Label>现场水印照片（可连续添加）</Label>
-                  <p className="mt-1 text-[11px] leading-4 text-[#80685b]">
+                  <p className="mt-1 text-[0.6875rem] leading-4 text-[#80685b]">
                     支持相机直拍和从手机相册选择；照片会压缩为 JPG
                     后在保存日报时生成水印并关联，单次最多 12 张。
                   </p>
@@ -1153,7 +1153,7 @@ export default function MobileConstructionPage() {
                       antiCounterfeit: "防伪编号：归档时生成",
                     })[field])}
                   />
-                  <p className="mt-2 text-[11px] leading-4 text-slate-500">完整原图预览；位置、大小随后台模板，新时间和防伪编号将在归档时记录，历史照片不改写。</p>
+                  <p className="mt-2 text-[0.6875rem] leading-4 text-slate-500">完整原图预览；位置、大小随后台模板，新时间和防伪编号将在归档时记录，历史照片不改写。</p>
                 </details>
               ) : null}
             </div>
@@ -1231,7 +1231,7 @@ export default function MobileConstructionPage() {
                     <p className="text-sm font-semibold text-[#5b3b2e]">
                       随日报提交的现场照片
                     </p>
-                    <p className="mt-1 text-[11px] leading-4 text-[#8f7566]">
+                    <p className="mt-1 text-[0.6875rem] leading-4 text-[#8f7566]">
                       水印照片仅对当前项目的主管审核范围显示。
                     </p>
                   </div>
@@ -1264,7 +1264,7 @@ export default function MobileConstructionPage() {
                           src={photo.url}
                           alt={photo.description || `施工日报照片 ${index + 1}`}
                         />
-                        <span className="block whitespace-pre-wrap px-2 py-1.5 text-[11px] text-[#80604c]">
+                        <span className="block whitespace-pre-wrap px-2 py-1.5 text-[0.6875rem] text-[#80604c]">
                           照片 {index + 1} · 点击预览
                         </span>
                       </ProtectedImagePreview>

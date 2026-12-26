@@ -77,7 +77,7 @@ export function DieselRecordActions({
         {deletion.isPending ? "删除中…" : "删除"}
       </Button>
       {reason || deleted ? (
-        <p className="w-full whitespace-normal break-words text-right text-[11px] leading-4 text-slate-500">
+        <p className="w-full whitespace-normal break-words text-right text-[0.6875rem] leading-4 text-slate-500">
           {deleted ? "已删除，原始记录保留" : reason}
         </p>
       ) : null}

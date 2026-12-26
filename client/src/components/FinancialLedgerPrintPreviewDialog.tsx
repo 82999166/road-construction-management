@@ -65,7 +65,7 @@ export function FinancialLedgerPrintPreviewDialog({
           <header className="border-b-2 border-[#29483e] pb-3 text-center">
             <h1 className="text-xl font-bold">{title}</h1>
             <p className="mt-1 text-xs">项目：{projectName}　|　会计期间：{period}</p>
-            <p className="mt-1 text-[11px] text-slate-600">筛选：{filterLabel}　|　生成时间：{formatChinaDateTime(new Date())}</p>
+            <p className="mt-1 text-[0.6875rem] text-slate-600">筛选：{filterLabel}　|　生成时间：{formatChinaDateTime(new Date())}</p>
           </header>
           <div className={PRINT_PREVIEW_TABLE_FRAME_CLASS}>
             <table className={`${PRINT_PREVIEW_TABLE_FIT_CLASS} text-xs`}>
@@ -73,7 +73,7 @@ export function FinancialLedgerPrintPreviewDialog({
               <tbody>{rows.length ? <>{rows.map(row => <tr key={row.id} className="border-b border-slate-100 align-top">{row.cells.map((cell, cellIndex) => <td key={`${row.id}-${cellIndex}`} className={cellIndex ? "px-3 py-2 text-right" : "px-3 py-2"}>{cell}</td>)}</tr>)}<tr className="bg-[#eff7f2] font-semibold"><td colSpan={columns.length} className="px-3 py-3">{summaryLabel}</td></tr></> : <tr><td colSpan={columns.length} className="px-3 py-10 text-center text-slate-500">{emptyText}</td></tr>}</tbody>
             </table>
           </div>
-          <footer className="mt-4 grid grid-cols-2 gap-8 text-[11px]"><span>制表人：________________</span><span>复核人：________________</span></footer>
+          <footer className="mt-4 grid grid-cols-2 gap-8 text-[0.6875rem]"><span>制表人：________________</span><span>复核人：________________</span></footer>
         </section>
       </div>
       <DialogFooter className={PRINT_PREVIEW_DIALOG_FOOTER_CLASS}>

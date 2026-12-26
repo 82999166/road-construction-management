@@ -61,4 +61,63 @@ describe("移动端主流手机宽度自适应", () => {
     expect(css).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(css).not.toContain('.mobile-viewport-shell [data-slot="dialog-content"]');
   });
+
+  it("移动业务页筛选控件与页签在放大字号时自适应宽度并允许换行", () => {
+    const css = source("src/index.css");
+
+    expect(css).toContain('.mobile-viewport-shell [data-slot="select-trigger"]');
+    expect(css).toContain('.mobile-viewport-shell input[type="date"]');
+    expect(css).toContain('.mobile-viewport-shell input[type="month"]');
+    expect(css).toContain('.mobile-viewport-shell [data-slot="tabs-list"]');
+    expect(css).toContain('.mobile-viewport-shell [data-slot="tabs-trigger"]');
+    expect(css).toContain("white-space: normal");
+  });
+
+  it("移动业务页不再用固定像素字号与固定列宽挤压筛选区", () => {
+    const pages = [
+      "MobileAttendancePage.tsx", "MobileConstructionPage.tsx", "MobileDieselPage.tsx", "MobileEvidencePage.tsx",
+      "MobileFinancePage.tsx", "MobileLaborPage.tsx", "MobileMachineryPage.tsx", "MobileMeasurementPage.tsx",
+      "MobileMessagesPage.tsx", "MobileProfilePage.tsx", "MobilePurchasingPage.tsx", "MobileSubcontractPage.tsx",
+      "MobileTransportPage.tsx", "MobileWorkbench.tsx",
+    ];
+    for (const page of pages) {
+      const content = source(`src/pages/${page}`);
+      expect(content, page).not.toMatch(/text-\[\d+(?:\.\d+)?px\]/);
+      expect(content, page).not.toMatch(/grid-cols-\[[^\]"]*\d+px[^\]"]*\]/);
+      expect(content, page).not.toContain("grid-cols-[1fr_auto]");
+    }
+  });
+
+  it("财务与计量顶部操作栏在窄屏或大字号下允许按钮换行并保留标题完整宽度", () => {
+    for (const page of ["MobileFinancePage.tsx", "MobileMeasurementPage.tsx"]) {
+      const content = source(`src/pages/${page}`);
+      expect(content, page).toContain("flex-wrap items-center justify-between gap-2");
+      expect(content, page).toContain("min-w-[11rem] flex-1");
+    }
+  });
+
+  it("带固定底部导航的移动页预留安全区底部空间，正常字号下也不被导航遮挡", () => {
+    const bottomNavPages = ["MobileWorkbench.tsx", "MobilePurchasingPage.tsx", "MobileMeasurementPage.tsx", "MobileFinancePage.tsx", "MobileProfilePage.tsx"];
+    for (const page of bottomNavPages) {
+      expect(source(`src/pages/${page}`), page).toContain("pb-[calc(6rem+env(safe-area-inset-bottom))]");
+    }
+  });
+
+  it("窄屏下计量录入按钮与机械租金状态按钮允许换行，租金卡片始终占满整行", () => {
+    const measurement = source("src/pages/MobileMeasurementPage.tsx");
+    expect(measurement).toContain("min-w-[9rem] flex-1");
+    expect(measurement).not.toContain('mt-3 grid grid-cols-2 gap-2"><Button size="sm" variant="outline" className="h-auto border-[#d1ad77]');
+
+    const machinery = source("src/pages/MobileMachineryPage.tsx");
+    expect(machinery).toContain("col-span-2");
+    expect(machinery).not.toContain("sm:col-span-2");
+    expect(machinery).toContain("flex flex-wrap gap-2");
+  });
+
+  it("移动端关键操作保持足够的触控高度", () => {
+    expect(source("src/pages/MobileProfilePage.tsx")).toContain("inline-flex min-h-10 items-center gap-1 text-xs text-[#e8cfb2]");
+    expect(source("src/pages/MobileEvidencePage.tsx")).toContain("inline-flex min-h-10 shrink-0 items-center gap-1");
+    expect(source("src/pages/MobileWorkbench.tsx")).toContain("min-h-10 w-full bg-transparent py-1 text-sm");
+    expect(source("src/components/MobileTransportSiteManager.tsx")).toContain("h-10 w-10 shrink-0 place-items-center");
+  });
 });

@@ -11,4 +11,4 @@ CREATE TABLE `machine_lease_status_periods` (
 	CONSTRAINT `machine_lease_status_periods_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE INDEX `machine_lease_status_periods_machine_period_index` ON `machine_lease_status_periods` (`machineId`,`projectId`,`startsOn`,`endsOn`);--> statement-breakpoint
+CREATE INDEX `machine_lease_status_periods_machine_period_index` ON `machine_lease_status_periods` (`machineId`,`projectId`,`startsOn`,`endsOn`);

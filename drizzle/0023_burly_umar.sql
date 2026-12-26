@@ -1,5 +1,4 @@
 ALTER TABLE `official_account_broadcast_deliveries` ADD `recipientNameSnapshot` varchar(128);--> statement-breakpoint
-ALTER TABLE `official_account_broadcast_deliveries` ADD `recipientNameSnapshot` varchar(128);--> statement-breakpoint
 ALTER TABLE `official_account_broadcast_deliveries` ADD `recipientRoleSnapshot` varchar(300);--> statement-breakpoint
 ALTER TABLE `official_account_broadcast_deliveries` ADD `recipientScopeSnapshot` varchar(500);--> statement-breakpoint
 ALTER TABLE `official_account_broadcast_deliveries` ADD `acknowledgementStatus` enum('not_required','pending','acknowledged') DEFAULT 'pending' NOT NULL;--> statement-breakpoint

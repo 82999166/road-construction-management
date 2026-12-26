@@ -252,7 +252,7 @@ export default function MachineOwnerPortalPage() {
                     ].map(metric => (
                       <div key={metric.label} className="bg-white p-3">
                         <metric.icon className="h-4 w-4 text-[#87a898]" />
-                        <p className="mt-2 text-[11px] text-[#7a9086]">
+                        <p className="mt-2 text-[0.6875rem] text-[#7a9086]">
                           {metric.label}
                         </p>
                         <p
@@ -424,7 +424,7 @@ export default function MachineOwnerPortalPage() {
                           </p>
                           <Badge
                             variant="outline"
-                            className="mt-1 border-[#d8e3e0] text-[10px] text-[#547367]"
+                            className="mt-1 border-[#d8e3e0] text-[0.625rem] text-[#547367]"
                           >
                             {costStatusLabel(record.status)}
                           </Badge>
