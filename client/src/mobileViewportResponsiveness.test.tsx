@@ -137,6 +137,22 @@ describe("移动端主流手机宽度自适应", () => {
     );
   });
 
+  it("弹窗内文本输入与日期、下拉保持同一触控高度，收方表单标签不换行错位", () => {
+    const css = source("src/index.css");
+    const fields = source("src/components/TakeoffFields.tsx");
+    const editor = source("src/components/TakeoffEditor.tsx");
+
+    expect(css).toContain('[data-slot="dialog-content"] [data-slot="input"]');
+    expect(css).toContain('[data-slot="alert-dialog-content"] [data-slot="input"]');
+    expect(fields).toContain('className="whitespace-nowrap">业主单价（元）</Label>');
+    expect(fields).toContain('id="takeoff-amount" readOnly');
+    expect(fields).toContain('收方申报金额（服务端复算）</Label>');
+    expect(fields).not.toContain("rounded-lg bg-muted p-2 text-xs");
+    expect(fields).not.toContain("h-10 rounded-md border bg-background");
+    expect(editor).toContain("flex min-w-0 shrink-0 flex-col gap-2 border-t pt-3 sm:flex-row sm:justify-end");
+    expect(editor).toContain('<div className="flex min-w-0 gap-2">');
+  });
+
   it("移动端关键操作保持足够的触控高度", () => {
     expect(source("src/pages/MobileProfilePage.tsx")).toContain("inline-flex min-h-10 items-center gap-1 text-xs text-[#e8cfb2]");
     expect(source("src/pages/MobileEvidencePage.tsx")).toContain("inline-flex min-h-10 shrink-0 items-center gap-1");
