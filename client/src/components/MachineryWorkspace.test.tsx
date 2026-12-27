@@ -163,6 +163,24 @@ describe("机械统一工作区行为", () => {
       expect(s).not.toContain("signedUrl");
     }
   });
+  it("暂停作业与停租改到机械档案列表对应设备行操作，详情只读展示记录", () => {
+    const s = source("MachineryWorkspace");
+    expect(s).toContain("MachineLeaseStatusDialog");
+    expect(s).toContain("暂停作业");
+    expect(s).toContain("请在机械档案列表对应设备行操作");
+    expect(s).not.toContain('window.prompt("暂停开始日期');
+    const dialog = source("MachineLeaseStatusDialog");
+    expect(dialog).toContain("确认暂停作业");
+    expect(dialog).toContain("确认停止租金");
+    expect(dialog).not.toContain("window.prompt");
+    const mobile = readFileSync(
+      new URL("../pages/MobileMachineryPage.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(mobile).toContain("MachineLeaseStatusDialog");
+    expect(mobile).toContain("在设备台账对应设备操作");
+    expect(mobile).not.toContain('window.prompt("暂停开始日期');
+  });
   it("当前栏目控制query enabled且切项目重置选机、弹窗，表单打开禁切项目", () => {
     const s = source("MachineryWorkspace");
     expect(s).toContain('tab === "archives"');

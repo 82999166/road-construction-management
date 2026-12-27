@@ -63,12 +63,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import MachineryOvertimeLedger from "@/components/MachineryOvertimeLedger";
 import MachineryCostWorkspace from "@/components/MachineryCostWorkspace";
+import MachineLeaseStatusDialog from "@/components/MachineLeaseStatusDialog";
 import MachineCostEditDialog, { type MachineCostEditTarget } from "@/components/MachineCostEditDialog";
 import { BusinessWorkspaceNavigation } from "@/components/BusinessWorkspaceNavigation";
-import {
-  MACHINERY_WORKSPACE_TABS,
-  MACHINERY_COST_SCOPE_NOTE,
-} from "@/lib/machineryWorkspace";
+import { MACHINERY_WORKSPACE_TABS } from "@/lib/machineryWorkspace";
 import { toast } from "sonner";
 import { formatAmount, formatQuantity } from "@shared/numberFormat";
 import { useAuth } from "../_core/hooks/useAuth";
@@ -343,6 +341,10 @@ export default function MobileMachineryPage() {
   const [contactDialogOpen, setContactDialogOpen] = useState(false);
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
   const [costDialogOpen, setCostDialogOpen] = useState(false);
+  const [leaseMachine, setLeaseMachine] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   const [costEditTarget, setCostEditTarget] = useState<MachineCostEditTarget | null>(null);
   useEffect(() => { setCostEditTarget(null); }, [projectId, machineId, period, activeTab]);
   const [costHistoryMachineId, setCostHistoryMachineId] = useState<
@@ -643,13 +645,6 @@ export default function MobileMachineryPage() {
       retry: false,
     }
   );
-  const setLeaseStatusPeriod = trpc.machinery.setLeaseStatusPeriod.useMutation({
-    onSuccess: async () => {
-      toast.success("租金状态已保存");
-      await Promise.all([leaseStatusPeriods.refetch(), settlement.refetch(), machineAnalysis.refetch(), machines.refetch()]);
-    },
-    onError: error => toast.error(getUserFacingErrorMessage(error, "租金状态保存失败")),
-  });
   const paymentSettlements = trpc.machinery.listPaymentSettlements.useQuery(
     { projectId: selectedProjectId },
     {
@@ -1429,9 +1424,6 @@ export default function MobileMachineryPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[0.6875rem] leading-5 text-[#8f7566]">
-                {MACHINERY_COST_SCOPE_NOTE}
-              </p>
               <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Card className="border-0 bg-white shadow-[0_6px_18px_rgba(71,42,30,.06)]">
                   <CardContent className="p-3.5">
@@ -1480,47 +1472,21 @@ export default function MobileMachineryPage() {
                 <Card className="border-0 bg-[#fff4df] shadow-[0_6px_18px_rgba(71,42,30,.06)] col-span-2">
                   <CardContent className="p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-semibold text-[#7a4728]">租金状态</p>
                         <p className="mt-1 text-xs text-[#8f684c]">
-                          {settlement.data?.leaseStatus?.fullyStopped
+                          {leaseStatusPeriods.data?.some(row => row.status === "stopped")
                             ? "已停止计租"
                             : settlement.data?.leaseStatus?.pausedDays
                               ? `暂停 ${settlement.data.leaseStatus.pausedDays} 天 · 有效计租 ${settlement.data.leaseStatus.billableDays} 天`
-                              : "正常计租"}
+                              : leaseStatusPeriods.data?.some(row => row.status === "paused")
+                                ? `已登记 ${leaseStatusPeriods.data.filter(row => row.status === "paused").length} 段暂停`
+                                : "正常计租"}
                         </p>
                       </div>
-                      {!leaseStatusPeriods.data?.some(row => row.status === "stopped") ? (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={setLeaseStatusPeriod.isPending}
-                            onClick={() => {
-                              const startsOn = window.prompt("暂停开始日期（YYYY-MM-DD）", formatChinaDate(new Date()));
-                              if (!startsOn) return;
-                              const endsOn = window.prompt("恢复计租日期（YYYY-MM-DD）");
-                              if (!endsOn) return;
-                              const reason = window.prompt("暂停原因");
-                              if (!reason?.trim()) return toast.error("请填写暂停原因");
-                              setLeaseStatusPeriod.mutate({ machineId: selectedMachineId, projectId: selectedProjectId, status: "paused", startsOn, endsOn, reason: reason.trim() });
-                            }}
-                          >暂停作业</Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={setLeaseStatusPeriod.isPending}
-                            onClick={() => {
-                              if (!window.confirm("停止后从生效日起永久停止租金，确认继续？")) return;
-                              const startsOn = window.prompt("停止生效日期（YYYY-MM-DD）", formatChinaDate(new Date()));
-                              if (!startsOn) return;
-                              const reason = window.prompt("停止原因");
-                              if (!reason?.trim()) return toast.error("请填写停止原因");
-                              setLeaseStatusPeriod.mutate({ machineId: selectedMachineId, projectId: selectedProjectId, status: "stopped", startsOn, endsOn: null, reason: reason.trim() });
-                            }}
-                          >停止租金</Button>
-                        </div>
-                      ) : null}
+                      <span className="rounded-full bg-white/70 px-2 py-0.5 text-[0.625rem] text-[#7a4728]">
+                        在设备台账对应设备操作
+                      </span>
                     </div>
                     {leaseStatusPeriods.data?.length ? (
                       <div className="mt-2 space-y-1 text-xs text-[#7a4728]">
@@ -1758,6 +1724,22 @@ export default function MobileMachineryPage() {
                               >
                                 <HardHat className="mr-1 h-3.5 w-3.5" />
                                 登记加班
+                              </Button>
+                            ) : null}
+                            {canManageMachinery ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 border-[#d7b392] px-2 text-[0.6875rem] text-[#8a4b25]"
+                                onClick={() =>
+                                  setLeaseMachine({
+                                    id: machine.id,
+                                    name: machine.name,
+                                  })
+                                }
+                              >
+                                <CalendarRange className="mr-1 h-3.5 w-3.5" />
+                                {machine.leaseStopped ? "租金记录" : "暂停作业"}
                               </Button>
                             ) : null}
                             {isSuperAdmin ? (
@@ -3462,6 +3444,22 @@ export default function MobileMachineryPage() {
         {costEditTarget && costEditTarget.projectId === selectedProjectId && costEditTarget.machineId === selectedMachineId ? (
           <MachineCostEditDialog key={`${costEditTarget.projectId}:${costEditTarget.machineId}:${costEditTarget.id}`} target={costEditTarget} onClose={() => setCostEditTarget(null)} />
         ) : null}
+        <MachineLeaseStatusDialog
+          projectId={selectedProjectId}
+          machine={leaseMachine}
+          open={Boolean(leaseMachine)}
+          onOpenChange={open => {
+            if (!open) setLeaseMachine(null);
+          }}
+          onSaved={async () => {
+            await Promise.all([
+              leaseStatusPeriods.refetch(),
+              settlement.refetch(),
+              machineAnalysis.refetch(),
+              machines.refetch(),
+            ]);
+          }}
+        />
         <MachinerySummaryPrintDialog
           open={machineryPrintOpen}
           onOpenChange={setMachineryPrintOpen}

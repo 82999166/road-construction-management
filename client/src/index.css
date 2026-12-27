@@ -297,6 +297,34 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     min-width: 0;
   }
 
+  /* iOS Safari 原生日期/月份控件默认带大留白且常忽略固定高度；统一外观后与普通输入框同高、左对齐。 */
+  .mobile-viewport-shell input[type="date"],
+  .mobile-viewport-shell input[type="month"],
+  [data-slot="dialog-content"] input[type="date"],
+  [data-slot="dialog-content"] input[type="month"],
+  [data-slot="alert-dialog-content"] input[type="date"],
+  [data-slot="alert-dialog-content"] input[type="month"] {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .mobile-viewport-shell input[type="date"]::-webkit-date-and-time-value,
+  .mobile-viewport-shell input[type="month"]::-webkit-date-and-time-value,
+  [data-slot="dialog-content"] input[type="date"]::-webkit-date-and-time-value,
+  [data-slot="dialog-content"] input[type="month"]::-webkit-date-and-time-value,
+  [data-slot="alert-dialog-content"] input[type="date"]::-webkit-date-and-time-value,
+  [data-slot="alert-dialog-content"] input[type="month"]::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+
   [data-slot="dialog-content"] .grid[class*="grid-cols-"],
   [data-slot="alert-dialog-content"] .grid[class*="grid-cols-"] {
     grid-template-columns: minmax(0, 1fr);

@@ -22,12 +22,33 @@ export function CurrentFilterPrintActions({
   printLabel?: string;
   exportLabel?: string;
 }) {
-  return <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
-    {onExport ? <Button size="sm" variant="outline" className="h-10 border-[#cbd7d5] bg-white text-[#284651] hover:bg-[#eff6f4]" disabled={disabled || exporting} onClick={onExport}>
-      <Download className="mr-1.5 h-4 w-4" />{exporting ? "正在导出…" : exportLabel}
-    </Button> : null}
-    <Button size="sm" className="h-10 bg-[#203c48] px-4 text-white shadow-sm hover:bg-[#17313b]" disabled={disabled || printing} onClick={onPrint}>
-      <Printer className="mr-1.5 h-4 w-4" />{printing ? "正在生成…" : printLabel}
-    </Button>
-  </div>;
+  return (
+    <div
+      className={`w-full gap-2 print:hidden sm:w-auto sm:flex-wrap sm:items-center sm:justify-end ${
+        onExport ? "grid grid-cols-2" : "flex"
+      } sm:flex`}
+    >
+      {onExport ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-10 w-full border-[#cbd7d5] bg-white text-[#284651] hover:bg-[#eff6f4] sm:w-auto"
+          disabled={disabled || exporting}
+          onClick={onExport}
+        >
+          <Download className="mr-1.5 h-4 w-4" />
+          {exporting ? "正在导出…" : exportLabel}
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        className="h-10 w-full bg-[#203c48] px-4 text-white shadow-sm hover:bg-[#17313b] sm:w-auto"
+        disabled={disabled || printing}
+        onClick={onPrint}
+      >
+        <Printer className="mr-1.5 h-4 w-4" />
+        {printing ? "正在生成…" : printLabel}
+      </Button>
+    </div>
+  );
 }

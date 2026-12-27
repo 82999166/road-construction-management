@@ -865,59 +865,65 @@ export default function MobileConstructionPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="report-date">日期 + 时间</Label>
-                <Input
-                  id="report-date"
-                  type="date"
-                  value={draft.reportDate}
-                  onChange={event =>
-                    setDraft(current => ({
-                      ...current,
-                      reportDate: event.target.value,
-                    }))
-                  }
-                />
-                <p className="mt-1 text-[0.6875rem] text-[#8f7566]">
+            <div className="space-y-1.5">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Label htmlFor="report-date">日期 + 时间</Label>
+                  <Input
+                    id="report-date"
+                    className="mt-1 h-11 w-full min-w-0"
+                    type="date"
+                    value={draft.reportDate}
+                    onChange={event =>
+                      setDraft(current => ({
+                        ...current,
+                        reportDate: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="w-24 shrink-0">
+                  <Label htmlFor="report-weather">天气</Label>
+                  <Select
+                    value={draft.weather}
+                    onValueChange={value => {
+                      setDraft(current => ({
+                        ...current,
+                        weather: value as Weather,
+                      }));
+                      setWeatherStatus("天气已手动调整。");
+                    }}
+                  >
+                    <SelectTrigger
+                      id="report-weather"
+                      className="mt-1 h-11 w-full min-w-0"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(
+                        [
+                          "sunny",
+                          "cloudy",
+                          "rainy",
+                          "snowy",
+                          "windy",
+                          "other",
+                        ] as Weather[]
+                      ).map(weather => (
+                        <SelectItem key={weather} value={weather}>
+                          {getWeatherLabel(weather)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[0.6875rem] leading-4">
+                <p className="text-[#8f7566]">
                   {formatReportDateTime(reportCapturedAt)}
                 </p>
-              </div>
-              <div>
-                <Label htmlFor="report-weather">天气</Label>
-                <Select
-                  value={draft.weather}
-                  onValueChange={value => {
-                    setDraft(current => ({
-                      ...current,
-                      weather: value as Weather,
-                    }));
-                    setWeatherStatus("天气已手动调整。");
-                  }}
-                >
-                  <SelectTrigger id="report-weather">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(
-                      [
-                        "sunny",
-                        "cloudy",
-                        "rainy",
-                        "snowy",
-                        "windy",
-                        "other",
-                      ] as Weather[]
-                    ).map(weather => (
-                      <SelectItem key={weather} value={weather}>
-                        {getWeatherLabel(weather)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="mt-1 text-[0.6875rem] leading-4 text-[#47744d]">
-                  {weatherStatus}
-                </p>
+                <p className="text-[#47744d]">{weatherStatus}</p>
               </div>
             </div>
             <div>

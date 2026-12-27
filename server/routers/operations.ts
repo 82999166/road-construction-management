@@ -4664,6 +4664,21 @@ export const machineryRouter = router({
         .from(machines)
         .where(eq(machines.projectId, input.projectId))
         .orderBy(desc(machines.updatedAt));
+      if (!rows.length) return [];
+      // 设备列表直接展示停租状态并据此收敛暂停作业入口，避免逐台设备重复查询。
+      const leasePeriods = await db
+        .select({
+          machineId: machineLeaseStatusPeriods.machineId,
+          status: machineLeaseStatusPeriods.status,
+        })
+        .from(machineLeaseStatusPeriods)
+        .where(eq(machineLeaseStatusPeriods.projectId, input.projectId))
+        .orderBy(desc(machineLeaseStatusPeriods.id));
+      const stoppedMachineIds = new Set(
+        leasePeriods
+          .filter(period => period.status === "stopped")
+          .map(period => period.machineId)
+      );
       return Promise.all(
         rows.map(async machine => {
           const rules = await db
@@ -4692,6 +4707,7 @@ export const machineryRouter = router({
           const { driverPhoneEncrypted, ...machineSafe } = machine;
           return {
             ...machineSafe,
+            leaseStopped: stoppedMachineIds.has(machine.id),
             operatorName: operator?.name ?? null,
             ownerName: owner?.name ?? null,
             driverPhone: driverPhoneEncrypted

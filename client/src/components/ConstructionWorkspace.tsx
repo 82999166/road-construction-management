@@ -781,10 +781,12 @@ export default function ConstructionWorkspace({
                 className={`grid min-w-0 grid-cols-2 gap-2 [&>div]:min-w-0 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
               >
                 <div>
-                  <Label htmlFor="construction-date-from">日报开始日期</Label>
+                  <Label htmlFor="construction-date-from" className="whitespace-nowrap">
+                    日报开始日期
+                  </Label>
                   <Input
                     id="construction-date-from"
-                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[0.8125rem] sm:px-2 sm:text-sm"
+                    className="mt-1 h-10 w-full min-w-0 max-w-full px-2 text-[0.8125rem] sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateFrom}
                     max={filter.dateTo || undefined}
@@ -794,10 +796,12 @@ export default function ConstructionWorkspace({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="construction-date-to">日报结束日期</Label>
+                  <Label htmlFor="construction-date-to" className="whitespace-nowrap">
+                    日报结束日期
+                  </Label>
                   <Input
                     id="construction-date-to"
-                    className="mt-1 h-9 w-full min-w-0 max-w-full px-1.5 text-[0.8125rem] sm:px-2 sm:text-sm"
+                    className="mt-1 h-10 w-full min-w-0 max-w-full px-2 text-[0.8125rem] sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateTo}
                     min={filter.dateFrom || undefined}
@@ -932,10 +936,11 @@ export default function ConstructionWorkspace({
                   />
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-10 w-full sm:h-9 sm:w-auto"
                   onClick={() =>
                     patchFilter({
                       dateFrom: toChinaDateInput(),
@@ -945,12 +950,18 @@ export default function ConstructionWorkspace({
                 >
                   恢复当天
                 </Button>
-                <Button size="sm" variant="outline" onClick={clearDates}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-10 w-full sm:h-9 sm:w-auto"
+                  onClick={clearDates}
+                >
                   不限日期
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-10 w-full sm:h-9 sm:w-auto"
                   onClick={() =>
                     setFilters(current => ({
                       ...current,
@@ -963,6 +974,7 @@ export default function ConstructionWorkspace({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-10 w-full sm:h-9 sm:w-auto"
                   disabled={
                     !enabled ||
                     reports.isFetching ||
@@ -975,10 +987,10 @@ export default function ConstructionWorkspace({
                 </Button>
               </div>
               <p className="text-xs leading-5 text-muted-foreground">
-                四栏筛选独立保存；列表、统计、打印及导出采用当前栏目的完整筛选，每页条数不改变输出范围。
+                筛选按栏目独立保存，列表、统计、打印与导出使用同一筛选范围。
                 {tab === "archive" || tab === "review"
-                  ? "本栏目默认不限业务日期，避免遗漏历史待办/归档。"
-                  : "本栏目默认北京时间当天；查看历史请主动选择“不限日期”。"}
+                  ? "本栏目默认不限业务日期。"
+                  : "默认北京时间当天，查历史请选“不限日期”。"}
               </p>
               {filter.dateFrom &&
               filter.dateTo &&

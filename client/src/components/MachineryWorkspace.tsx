@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CurrentFilterPrintActions } from "@/components/CurrentFilterPrintActions";
 import MachinePaymentSettlementManager from "@/components/MachinePaymentSettlementManager";
+import MachineLeaseStatusDialog from "@/components/MachineLeaseStatusDialog";
 import MachineryOvertimeLedger from "@/components/MachineryOvertimeLedger";
 import MachineryCostWorkspace from "@/components/MachineryCostWorkspace";
 import { escapePrintHtml, openA4LandscapePrintDocument } from "@/lib/a4Print";
@@ -91,6 +92,7 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
   } = props;
   const [tab, setTab] = useState<MachineryWorkspaceTab>("archives");
   const [detailOpen, setDetailOpen] = useState(false);
+  const [leaseMachine, setLeaseMachine] = useState<Machine | null>(null);
   const [workspacePaymentOpen, setWorkspacePaymentOpen] = useState(false);
   const [detailPaymentOpen, setDetailPaymentOpen] = useState(false);
   const anyFormOpen = Boolean(
@@ -107,6 +109,7 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
   const [filterMachineId, setFilterMachineId] = useState("all");
   useEffect(() => {
     setDetailOpen(false);
+    setLeaseMachine(null);
     setFilterMachineId("all");
     setSearch("");
     setOwnership("all");
@@ -149,22 +152,6 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
       retry: false,
     }
   );
-  const setLeaseStatusPeriod = trpc.machinery.setLeaseStatusPeriod.useMutation({
-    onSuccess: async () => {
-      toast.success("租金状态已保存");
-      await Promise.all([leaseStatusPeriods.refetch(), analysis.refetch(), machines.refetch()]);
-    },
-    onError: error => toast.error(getUserFacingErrorMessage(error, "租金状态保存失败")),
-  });
-  const updateStoppedLeaseStatusPeriod = trpc.machinery.updateStoppedLeaseStatusPeriod
-    ? trpc.machinery.updateStoppedLeaseStatusPeriod.useMutation({
-        onSuccess: async () => {
-          toast.success("停租日期已修改");
-          await Promise.all([leaseStatusPeriods.refetch(), analysis.refetch(), machines.refetch()]);
-        },
-        onError: error => toast.error(getUserFacingErrorMessage(error, "停租日期修改失败")),
-      })
-    : { isPending: false, mutate: () => undefined };
   const statements = trpc.machinery.listMonthlyStatements.useQuery(
     { projectId, period },
     {
@@ -506,6 +493,11 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                         <p className="text-xs">
                           {machineStatus(machine.status)}
                         </p>
+                        {machine.leaseStopped ? (
+                          <p className="text-xs font-medium text-amber-700">
+                            已停止计租
+                          </p>
+                        ) : null}
                       </td>
                       <td className="p-2">
                         {leaseLabel(machine)}
@@ -542,6 +534,15 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              {capabilities.data?.canManageLeaseStatus ? (
+                                <DropdownMenuItem
+                                  onSelect={() => setLeaseMachine(machine)}
+                                >
+                                  {machine.leaseStopped
+                                    ? "租金状态记录"
+                                    : "暂停作业"}
+                                </DropdownMenuItem>
+                              ) : null}
                               {capabilities.data?.canEdit ? (
                                 <DropdownMenuItem
                                   onSelect={() => props.onEdit(machine)}
@@ -847,37 +848,9 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                             : "正常计租"}
                       </p>
                     </div>
-                    {capabilities.data?.canManageLeaseStatus && !leaseStatusPeriods.data?.some(row => row.status === "stopped") ? (
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={setLeaseStatusPeriod.isPending}
-                          onClick={() => {
-                            const startsOn = window.prompt("暂停开始日期（YYYY-MM-DD）", formatChinaDate(new Date()));
-                            if (!startsOn) return;
-                            const endsOn = window.prompt("恢复计租日期（YYYY-MM-DD，结束日期当天仍暂停）");
-                            if (!endsOn) return;
-                            const reason = window.prompt("暂停原因");
-                            if (!reason?.trim()) return toast.error("请填写暂停原因");
-                            setLeaseStatusPeriod.mutate({ machineId: selected.id, projectId, status: "paused", startsOn, endsOn, reason: reason.trim() });
-                          }}
-                        >暂停作业</Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={setLeaseStatusPeriod.isPending}
-                          onClick={() => {
-                            if (!window.confirm("停止后从生效日起永久停止租金，且不能再次启用。确认继续？")) return;
-                            const startsOn = window.prompt("停止生效日期（YYYY-MM-DD）", formatChinaDate(new Date()));
-                            if (!startsOn) return;
-                            const reason = window.prompt("停止原因");
-                            if (!reason?.trim()) return toast.error("请填写停止原因");
-                            setLeaseStatusPeriod.mutate({ machineId: selected.id, projectId, status: "stopped", startsOn, endsOn: null, reason: reason.trim() });
-                          }}
-                        >停止租金</Button>
-                      </div>
-                    ) : null}
+                    <p className="text-xs text-amber-800">
+                      暂停作业 / 停止租金请在机械档案列表对应设备行操作
+                    </p>
                   </div>
                   {leaseStatusPeriods.data?.length ? (
                     <div className="mt-2 space-y-1 text-xs text-amber-950">
@@ -886,19 +859,6 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                           <span>
                             {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason} · {row.creatorName || "系统用户"}
                           </span>
-                          {row.status === "stopped" && capabilities.data?.canManageLeaseStatus ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={updateStoppedLeaseStatusPeriod.isPending}
-                              onClick={() => {
-                                const startsOn = window.prompt("新的停租生效日期（YYYY-MM-DD）", row.startsOn);
-                                if (!startsOn || startsOn === row.startsOn) return;
-                                if (!window.confirm(`确认将停租日期从 ${row.startsOn} 修改为 ${startsOn}？已结算月份不会允许修改。`)) return;
-                                updateStoppedLeaseStatusPeriod.mutate({ id: row.id, machineId: selected.id, projectId, startsOn });
-                              }}
-                            >修改停租日期</Button>
-                          ) : null}
                         </div>
                       ))}
                     </div>
@@ -1191,6 +1151,21 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
           </div>
         </DialogContent>
       </Dialog>
+      <MachineLeaseStatusDialog
+        projectId={projectId}
+        machine={leaseMachine}
+        open={Boolean(leaseMachine)}
+        onOpenChange={open => {
+          if (!open) setLeaseMachine(null);
+        }}
+        onSaved={async () => {
+          await Promise.all([
+            leaseStatusPeriods.refetch(),
+            analysis.refetch(),
+            machines.refetch(),
+          ]);
+        }}
+      />
     </div>
   );
 }

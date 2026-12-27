@@ -103,26 +103,31 @@ export default function MachineryCostWorkspace({
   }
   return (
     <section className="min-w-0 space-y-3 rounded-xl border bg-card p-3 text-card-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <h2 className="font-semibold">费用统计</h2>
           <p className="text-xs text-muted-foreground">
-            月 · {period} · 机械成本台账来源；不等同于付款或租金应付。
+            月 · {period} · 机械成本台账（不含作废）
           </p>
         </div>
         {onCreate && capabilities.data?.canCreate ? (
-          <Button onClick={onCreate}>费用录入</Button>
+          <Button className="shrink-0" onClick={onCreate}>
+            费用录入
+          </Button>
         ) : null}
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        {MACHINERY_COST_SCOPE_NOTE}
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-sm">
-          费用状态
+      <details className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <summary className="cursor-pointer select-none font-medium text-foreground/80">
+          口径说明
+        </summary>
+        <p className="mt-1.5 leading-5">{MACHINERY_COST_SCOPE_NOTE}</p>
+      </details>
+      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
+        <label className="block min-w-0 text-xs text-muted-foreground">
+          <span>费用状态</span>
           <select
             aria-label="机械费用状态"
-            className="ml-2 min-h-10 rounded border bg-background p-2"
+            className="mt-1 h-10 w-full min-w-0 rounded-lg border bg-background px-2.5 text-sm sm:w-auto"
             value={status}
             onChange={event => setStatus(event.target.value as typeof status)}
           >
@@ -145,10 +150,17 @@ export default function MachineryCostWorkspace({
           }
         />
       </div>
-      <p role="status" className="text-sm">
-        当前筛选 {filteredRows.length} 笔 ·{" "}
-        {status === "void" ? "作废审计金额（不计有效成本）" : "成本金额"}{" "}
-        {machineryMoney(query.data?.summary.amount)}
+      <p
+        role="status"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted/60 px-3 py-2 text-sm"
+      >
+        <span>
+          当前筛选 <strong>{filteredRows.length}</strong> 笔
+        </span>
+        <span>
+          {status === "void" ? "作废审计金额（不计有效成本）" : "成本金额"}{" "}
+          <strong>{machineryMoney(query.data?.summary.amount)}</strong>
+        </span>
       </p>
       {query.error ? (
         <p role="alert">
