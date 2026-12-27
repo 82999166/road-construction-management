@@ -150,6 +150,13 @@ import {
   testAliyunOssPhotoStorageConnection,
 } from "../services/aliyunOssPhotoStorage";
 import {
+  INVOICE_VERIFICATION_SETTING_KEYS,
+  getInvoiceVerificationConfigurationView,
+  getPublishedInvoiceVerificationConfiguration,
+  normalizeTencentRegion,
+  testInvoiceVerificationConnection,
+} from "../services/invoiceVerification";
+import {
   chinaBusinessDate,
   chinaBusinessMonth,
 } from "../services/chinaBusinessTime";
@@ -834,6 +841,17 @@ const aliyunOssPhotoStorageConfigurationInput = z.object({
   objectPrefix: z.string().trim().max(128),
   accessKeyId: z.string().trim().max(256),
   accessKeySecret: z.string().max(2048),
+});
+
+/** 发票自动核验：服务商密钥仅加密托管；编辑时留空表示保留既有密文。 */
+const invoiceVerificationConfigurationInput = z.object({
+  enabled: z.boolean().default(false),
+  provider: z.enum(["aliyun", "tencent"]),
+  aliyunAccessKeyId: z.string().trim().max(256).default(""),
+  aliyunAccessKeySecret: z.string().max(2048).default(""),
+  tencentSecretId: z.string().trim().max(256).default(""),
+  tencentSecretKey: z.string().max(2048).default(""),
+  tencentRegion: z.string().trim().max(32).default(""),
 });
 
 const localManagerDeleteInput = z.object({
@@ -7692,6 +7710,227 @@ export const adminRouter = router({
           success: true,
           message: "已成功连接 AI API 的模型目录端点；未发送任何项目业务数据。",
         };
+      }
+    ),
+    /** 发票核验配置视图：仅返回掩码预览，密钥明文和密文均不离开服务端。 */
+    getInvoiceVerificationConfiguration: protectedProcedure.query(
+      async ({ ctx }) => {
+        await assertSuperAdmin(ctx);
+        return getInvoiceVerificationConfigurationView();
+      }
+    ),
+    /** 保存发票自动核验开关、服务商与密钥；只写入所选服务商的密钥行。 */
+    saveInvoiceVerificationConfiguration: protectedProcedure
+      .input(invoiceVerificationConfigurationInput)
+      .mutation(async ({ ctx, input }) => {
+        const admin = await assertSuperAdmin(ctx);
+        const db = await getDb();
+        if (!db) throw new Error("数据库连接暂不可用");
+        const provider = input.provider;
+        const providerName = provider === "aliyun" ? "阿里云 OCR" : "腾讯云 OCR";
+        const region = normalizeTencentRegion(input.tencentRegion);
+        const definitions: Array<{
+          settingKey: string;
+          displayName: string;
+          value: string;
+          isSensitive: boolean;
+          remarks: string;
+        }> = [
+          {
+            settingKey: INVOICE_VERIFICATION_SETTING_KEYS.provider,
+            displayName: "发票核验服务商",
+            value: provider,
+            isSensitive: false,
+            remarks: "发票自动核验使用的服务商：aliyun（阿里云 OCR）或 tencent（腾讯云 OCR）。",
+          },
+          {
+            settingKey: INVOICE_VERIFICATION_SETTING_KEYS.enabled,
+            displayName: "启用发票自动核验",
+            value: input.enabled ? "true" : "false",
+            isSensitive: false,
+            remarks: "开启后，新登记且待核验的发票原件将自动调用所选服务商核验；失败自动回落人工。",
+          },
+        ];
+        if (provider === "aliyun") {
+          definitions.push(
+            {
+              settingKey:
+                INVOICE_VERIFICATION_SETTING_KEYS.aliyunAccessKeyId,
+              displayName: "阿里云 AccessKey ID",
+              value: input.aliyunAccessKeyId.trim(),
+              isSensitive: true,
+              remarks: "阿里云 OCR 发票核验 AccessKey ID；仅服务端 AES-GCM 加密托管。",
+            },
+            {
+              settingKey:
+                INVOICE_VERIFICATION_SETTING_KEYS.aliyunAccessKeySecret,
+              displayName: "阿里云 AccessKey Secret",
+              value: input.aliyunAccessKeySecret,
+              isSensitive: true,
+              remarks: "阿里云 OCR 发票核验 AccessKey Secret；仅服务端 AES-GCM 加密托管。",
+            }
+          );
+        } else {
+          definitions.push(
+            {
+              settingKey: INVOICE_VERIFICATION_SETTING_KEYS.tencentSecretId,
+              displayName: "腾讯云 SecretId",
+              value: input.tencentSecretId.trim(),
+              isSensitive: true,
+              remarks: "腾讯云 OCR 发票核验 SecretId；仅服务端 AES-GCM 加密托管。",
+            },
+            {
+              settingKey: INVOICE_VERIFICATION_SETTING_KEYS.tencentSecretKey,
+              displayName: "腾讯云 SecretKey",
+              value: input.tencentSecretKey,
+              isSensitive: true,
+              remarks: "腾讯云 OCR 发票核验 SecretKey；仅服务端 AES-GCM 加密托管。",
+            },
+            {
+              settingKey: INVOICE_VERIFICATION_SETTING_KEYS.tencentRegion,
+              displayName: "腾讯云 Region",
+              value: region,
+              isSensitive: false,
+              remarks: "腾讯云 OCR 调用地域，默认 ap-guangzhou。",
+            }
+          );
+        }
+        const existingRows = await db
+          .select()
+          .from(systemSettings)
+          .where(
+            inArray(
+              systemSettings.settingKey,
+              definitions.map(item => item.settingKey)
+            )
+          );
+        const existingByKey = new Map(
+          existingRows.map(item => [item.settingKey, item])
+        );
+        for (const definition of definitions) {
+          if (!definition.isSensitive) continue;
+          const existing = existingByKey.get(definition.settingKey);
+          if (!definition.value.trim() && !existing?.secretEncrypted)
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `首次配置必须填写${definition.displayName}`,
+            });
+        }
+        await db.transaction(async tx => {
+          for (const definition of definitions) {
+            const existing = existingByKey.get(definition.settingKey);
+            const preserveExistingSecret =
+              definition.isSensitive && !definition.value.trim();
+            const secretEncrypted = definition.isSensitive
+              ? preserveExistingSecret
+                ? existing?.secretEncrypted
+                : encryptSecret(definition.value.trim())
+              : null;
+            if (definition.isSensitive && !secretEncrypted)
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: `${definition.displayName} 配置不完整`,
+              });
+            if (existing) {
+              const nextVersion = existing.version + 1;
+              const writeResult = await tx
+                .update(systemSettings)
+                .set({
+                  category: "发票核验",
+                  displayName: definition.displayName,
+                  valueJson: definition.isSensitive ? null : definition.value,
+                  secretEncrypted,
+                  valuePreview: definition.isSensitive
+                    ? preserveExistingSecret
+                      ? existing.valuePreview
+                      : maskSecret(definition.value.trim())
+                    : definition.value.slice(0, 256),
+                  isSensitive: definition.isSensitive,
+                  status: "published",
+                  version: nextVersion,
+                  publishedAt: new Date(),
+                  remarks: definition.remarks,
+                  updatedBy: admin.id,
+                })
+                .where(
+                  and(
+                    eq(systemSettings.id, existing.id),
+                    eq(systemSettings.version, existing.version)
+                  )
+                );
+              assertVersionedSettingWrite(writeResult);
+              await tx.insert(configPublishLogs).values({
+                settingId: existing.id,
+                operation: "publish",
+                version: nextVersion,
+                operatorId: admin.id,
+                snapshotJson: JSON.stringify({
+                  category: existing.category,
+                  settingKey: existing.settingKey,
+                  displayName: existing.displayName,
+                  valueJson: existing.valueJson,
+                  secretEncrypted: existing.secretEncrypted,
+                  valuePreview: existing.valuePreview,
+                  isSensitive: existing.isSensitive,
+                  remarks: existing.remarks,
+                }),
+              });
+            } else {
+              await tx.insert(systemSettings).values({
+                category: "发票核验",
+                settingKey: definition.settingKey,
+                displayName: definition.displayName,
+                valueJson: definition.isSensitive ? null : definition.value,
+                secretEncrypted,
+                valuePreview: definition.isSensitive
+                  ? maskSecret(definition.value.trim())
+                  : definition.value.slice(0, 256),
+                isSensitive: definition.isSensitive,
+                status: "published",
+                publishedAt: new Date(),
+                remarks: definition.remarks,
+                updatedBy: admin.id,
+              });
+            }
+          }
+          await tx.insert(auditLogs).values({
+            userId: admin.id,
+            module: "settings",
+            action: "save_invoice_verification_configuration",
+            targetType: "invoice_verification",
+            targetId: "configuration_bundle",
+            summary: `发票自动核验配置已保存：${providerName}，${input.enabled ? "已开启自动核验" : "已关闭自动核验"}`,
+          });
+        });
+        return {
+          success: true,
+          message: `发票核验配置已加密保存：${providerName}，${input.enabled ? "自动核验已开启" : "自动核验已关闭"}`,
+        };
+      }),
+    /** 连接测试只触发参数校验，不发起计费查验。 */
+    testInvoiceVerificationConfiguration: protectedProcedure.mutation(
+      async ({ ctx }) => {
+        const admin = await assertSuperAdmin(ctx);
+        const configuration =
+          await getPublishedInvoiceVerificationConfiguration();
+        if (!configuration)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "请先完整保存所选服务商的发票核验密钥",
+          });
+        const result =
+          await testInvoiceVerificationConnection(configuration);
+        const db = await getDb();
+        if (db)
+          await db.insert(auditLogs).values({
+            userId: admin.id,
+            module: "settings",
+            action: "test_invoice_verification_configuration",
+            targetType: "invoice_verification",
+            targetId: configuration.provider,
+            summary: `发票核验接口连接校验通过：${configuration.provider === "aliyun" ? "阿里云 OCR" : "腾讯云 OCR"}`,
+          });
+        return { success: true, message: result.message };
       }
     ),
     /** 统一控制所有“上级主管审核”业务节点；不替代会计审核、付款、收入确认和终态锁定。 */

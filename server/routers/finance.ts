@@ -1,5 +1,10 @@
 import { measurementTakeoffInput, takeoffAttachmentUploadInput, takeoffDetailInput } from "../../shared/measurementTakeoff";
 import { saveMeasurementTakeoff, uploadTakeoffAttachment, getTakeoffDetail, listTakeoffsWithVersion, getTakeoffCaptureConfig } from "../services/measurementTakeoff";
+import {
+  getPublishedInvoiceVerificationConfiguration,
+  scheduleInvoiceAutoVerification,
+  verifyInvoiceOriginalById,
+} from "../services/invoiceVerification";
 import { lockBusinessEvidenceBindings, evidencePointerIds } from "../services/evidenceBinding";
 import { lockEvidenceProject, assertEvidenceConditionalWrite } from "../services/evidenceIntegrity";
 import { newBusinessDocumentNumber, runBusinessDocumentCreation, afterBusinessDocumentCommit, businessCreationRequestKey } from "../services/businessDocumentCreation";
@@ -1421,6 +1426,8 @@ const financialInvoiceInput = z.object({
     .default("expense_deduction"),
   structuredPayloadJson: z.string().trim().max(200_000).nullable().optional(),
   verificationReference: z.string().trim().max(200).nullable().optional(),
+  /** 传统增值税普通发票自动核验所需校验码后 6 位。 */
+  verifyCode: z.string().trim().max(16).nullable().optional(),
   /** 红字电子凭证仅允许关联已存在的原始蓝字凭证。 */
   redFlushOriginalId: z.number().int().positive().nullable().optional(),
 });
@@ -6347,7 +6354,8 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           code: "INTERNAL_SERVER_ERROR",
           message: "数据库连接暂不可用",
         });
-      return db.transaction(async db => {
+      let autoVerifyOriginalId: number | null = null;
+      const result = await db.transaction(async db => {
       await lockEvidenceProject(db, input.projectId);
       const currentRoles = await assertFinanceAccess(ctx);
       if (!canMaintainFinancialLedger(currentRoles)) throw new TRPCError({ code: "FORBIDDEN", message: "当前岗位无权维护财税附件" });
@@ -6476,6 +6484,18 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
             )
           );
         assertEvidenceConditionalWrite(bindingWrite);
+        const nextVerifyCode = input.verifyCode?.trim() || null;
+        if (nextVerifyCode && nextVerifyCode !== (original.verifyCode ?? null)) {
+          await db
+            .update(financialInvoiceOriginals)
+            .set({ verifyCode: nextVerifyCode })
+            .where(eq(financialInvoiceOriginals.id, original.id));
+        }
+        if (
+          original.verificationStatus === "pending" &&
+          original.invoiceType !== "receipt"
+        )
+          autoVerifyOriginalId = original.id;
       } else {
         await assertFinancialDayWritable(
           db,
@@ -6524,6 +6544,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
               issuedAt: baseValues.issuedAt,
               evidenceId: input.evidenceId ?? null,
               structuredPayloadJson: input.structuredPayloadJson ?? null,
+              verifyCode: input.verifyCode?.trim() || null,
               verificationStatus:
                 input.invoiceType === "receipt" ? "not_required" : "pending",
               verificationReference: input.verificationReference ?? null,
@@ -6550,6 +6571,11 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
             code: "CONFLICT",
             message: "该发票原件已作废或红冲，不可继续分摊",
           });
+        if (
+          original.verificationStatus === "pending" &&
+          original.invoiceType !== "receipt"
+        )
+          autoVerifyOriginalId = original.id;
         const activeAllocations = await db
           .select({ allocatedAmount: financialInvoices.allocatedAmount })
           .from(financialInvoices)
@@ -6592,6 +6618,9 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
       });
       return { success: true };
       });
+      if (autoVerifyOriginalId)
+        scheduleInvoiceAutoVerification(autoVerifyOriginalId);
+      return result;
     }),
 
   transitionInvoice: protectedProcedure
@@ -6731,6 +6760,63 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         summary: `发票原件 ${invoice.invoiceNo} 的项目分摊状态变更为：${getBusinessStatusLabel(input.targetStatus)}`,
       });
       return { success: true };
+    }),
+
+  /** 手动触发单张发票原件自动核验；受服务商配置与财务岗位校验，失败不改变会计认证状态。 */
+  verifyInvoice: protectedProcedure
+    .input(
+      z.object({
+        id: z.number().int().positive(),
+        projectId: z.number().int().positive(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = requireAuthenticatedUser(ctx);
+      const roleCodes = await assertFinanceAccess(ctx);
+      if (!canMaintainFinancialLedger(roleCodes))
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "发票核验仅限会计或财务负责人",
+        });
+      await assertProjectInCurrentScope(ctx, input.projectId);
+      const db = await getDb();
+      if (!db)
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "数据库连接暂不可用",
+        });
+      const [invoice] = await db
+        .select()
+        .from(financialInvoices)
+        .where(eq(financialInvoices.id, input.id))
+        .limit(1);
+      if (!invoice || invoice.projectId !== input.projectId)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "未找到当前项目发票",
+        });
+      if (!invoice.originalId)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "发票原件主档缺失，无法核验",
+        });
+      const configuration =
+        await getPublishedInvoiceVerificationConfiguration();
+      if (!configuration)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "请先在系统设置中配置发票核验服务商密钥",
+        });
+      const outcome = await verifyInvoiceOriginalById(invoice.originalId, {
+        actorUserId: user.id,
+        requireEnabled: false,
+      });
+      if (!outcome)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "该发票已核验或无需自动核验（收据/已作废/已红冲）",
+        });
+      return outcome;
     }),
 
   closeDailyAccount: protectedProcedure

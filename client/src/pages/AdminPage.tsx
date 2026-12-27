@@ -818,6 +818,15 @@ type AliyunOssPhotoStorageValidation = {
   code: string;
   message: string;
 };
+type InvoiceVerificationConfigurationForm = {
+  enabled: boolean;
+  provider: "aliyun" | "tencent";
+  aliyunAccessKeyId: string;
+  aliyunAccessKeySecret: string;
+  tencentSecretId: string;
+  tencentSecretKey: string;
+  tencentRegion: string;
+};
 type SettingDeleteTarget = {
   id: number;
   displayName: string;
@@ -1315,6 +1324,16 @@ const EMPTY_ALIYUN_OSS_PHOTO_STORAGE_CONFIGURATION_FORM: AliyunOssPhotoStorageCo
     objectPrefix: "photos",
     accessKeyId: "",
     accessKeySecret: "",
+  };
+const EMPTY_INVOICE_VERIFICATION_CONFIGURATION_FORM: InvoiceVerificationConfigurationForm =
+  {
+    enabled: false,
+    provider: "aliyun",
+    aliyunAccessKeyId: "",
+    aliyunAccessKeySecret: "",
+    tencentSecretId: "",
+    tencentSecretKey: "",
+    tencentRegion: "ap-guangzhou",
   };
 const EMPTY_DAILY_DIGEST_FORM: DailyDigestForm = {
   enabled: false,
@@ -2525,6 +2544,11 @@ export default function AdminPage({
     });
   const aliyunOssPhotoStorageConfiguration =
     trpc.admin.settings.getAliyunOssPhotoStorageConfiguration.useQuery(
+      undefined,
+      { enabled: canQuery && isSettings }
+    );
+  const invoiceVerificationConfiguration =
+    trpc.admin.settings.getInvoiceVerificationConfiguration.useQuery(
       undefined,
       { enabled: canQuery && isSettings }
     );
@@ -3743,6 +3767,14 @@ export default function AdminPage({
     },
     onError: error => toast.error(getUserFacingErrorMessage(error)),
   });
+  const verifyInvoice = trpc.finance.verifyInvoice.useMutation({
+    onSuccess: async outcome => {
+      if (outcome.status === "verified") toast.success(`核验通过：${outcome.message}`);
+      else toast.warning(`核验结果：${outcome.message}`);
+      await Promise.all([financeInvoices.refetch(), audits.refetch()]);
+    },
+    onError: error => toast.error(getUserFacingErrorMessage(error)),
+  });
   const refreshDieselLedger = async () => {
     await trpcUtils.admin.diesel.invalidate();
   };
@@ -4254,6 +4286,12 @@ export default function AdminPage({
     );
   const [aliyunOssPhotoStorageValidation, setAliyunOssPhotoStorageValidation] =
     useState<AliyunOssPhotoStorageValidation | null>(null);
+  const [invoiceVerificationForm, setInvoiceVerificationForm] =
+    useState<InvoiceVerificationConfigurationForm>(
+      EMPTY_INVOICE_VERIFICATION_CONFIGURATION_FORM
+    );
+  const [invoiceVerificationValidation, setInvoiceVerificationValidation] =
+    useState<string | null>(null);
   const [dailyDigestForm, setDailyDigestForm] = useState<DailyDigestForm>(
     EMPTY_DAILY_DIGEST_FORM
   );
@@ -4429,6 +4467,16 @@ export default function AdminPage({
           : current.objectPrefix,
     }));
   }, [aliyunOssPhotoStorageConfiguration.data, isSettings]);
+  useEffect(() => {
+    if (!isSettings || !invoiceVerificationConfiguration.data) return;
+    const data = invoiceVerificationConfiguration.data;
+    setInvoiceVerificationForm(current => ({
+      ...current,
+      enabled: data.enabled,
+      provider: data.provider,
+      tencentRegion: current.tencentRegion || data.tencentRegion,
+    }));
+  }, [invoiceVerificationConfiguration.data, isSettings]);
   useEffect(() => {
     if (
       !isBusinessWorkspace ||
@@ -5987,6 +6035,41 @@ export default function AdminPage({
       },
       onError: error => {
         setExternalAiApiValidation(error.message);
+        toast.error(getUserFacingErrorMessage(error));
+      },
+    });
+  const saveInvoiceVerificationConfiguration =
+    trpc.admin.settings.saveInvoiceVerificationConfiguration.useMutation({
+      onSuccess: async result => {
+        toast.success(result.message);
+        setInvoiceVerificationForm(current => ({
+          ...current,
+          aliyunAccessKeyId: "",
+          aliyunAccessKeySecret: "",
+          tencentSecretId: "",
+          tencentSecretKey: "",
+        }));
+        setInvoiceVerificationValidation(null);
+        await Promise.all([
+          invoiceVerificationConfiguration.refetch(),
+          settings.refetch(),
+          audits.refetch(),
+        ]);
+      },
+      onError: error => {
+        setInvoiceVerificationValidation(error.message);
+        toast.error(getUserFacingErrorMessage(error));
+      },
+    });
+  const testInvoiceVerificationConfiguration =
+    trpc.admin.settings.testInvoiceVerificationConfiguration.useMutation({
+      onSuccess: async result => {
+        setInvoiceVerificationValidation(result.message);
+        toast.success("发票核验接口连接校验通过");
+        await audits.refetch();
+      },
+      onError: error => {
+        setInvoiceVerificationValidation(error.message);
         toast.error(getUserFacingErrorMessage(error));
       },
     });
@@ -10088,6 +10171,39 @@ export default function AdminPage({
     const draftSettingsCount = allSettings.filter(
       item => item.status === "draft"
     ).length;
+    const invoiceVerificationView = invoiceVerificationConfiguration.data;
+    const invoiceVerificationAliyunSelected =
+      invoiceVerificationForm.provider === "aliyun";
+    const invoiceVerificationMissingSecrets =
+      invoiceVerificationAliyunSelected
+        ? (!invoiceVerificationForm.aliyunAccessKeyId.trim() &&
+            !(
+              invoiceVerificationView?.provider === "aliyun" &&
+              invoiceVerificationView.aliyunAccessKeyIdConfigured
+            )) ||
+          (!invoiceVerificationForm.aliyunAccessKeySecret.trim() &&
+            !(
+              invoiceVerificationView?.provider === "aliyun" &&
+              invoiceVerificationView.aliyunAccessKeySecretConfigured
+            ))
+        : (!invoiceVerificationForm.tencentSecretId.trim() &&
+            !(
+              invoiceVerificationView?.provider === "tencent" &&
+              invoiceVerificationView.tencentSecretIdConfigured
+            )) ||
+          (!invoiceVerificationForm.tencentSecretKey.trim() &&
+            !(
+              invoiceVerificationView?.provider === "tencent" &&
+              invoiceVerificationView.tencentSecretKeyConfigured
+            ));
+    const invoiceVerificationSelectedConfigured =
+      invoiceVerificationAliyunSelected
+        ? invoiceVerificationView?.provider === "aliyun" &&
+          invoiceVerificationView.aliyunAccessKeyIdConfigured &&
+          invoiceVerificationView.aliyunAccessKeySecretConfigured
+        : invoiceVerificationView?.provider === "tencent" &&
+          invoiceVerificationView.tencentSecretIdConfigured &&
+          invoiceVerificationView.tencentSecretKeyConfigured;
 
     return (
       <div className="space-y-4">
@@ -12080,6 +12196,228 @@ export default function AdminPage({
                   {externalAiApiValidation ? (
                     <div className="rounded-lg border border-[#c9d9f5] bg-[#edf3ff] px-3 py-2 text-xs leading-5 text-[#294b89]">
                       {externalAiApiValidation}
+                    </div>
+                  ) : null}
+                </form>
+              </CardContent>
+            </Card>
+            <Card
+              className={
+                settingsCategory === "integrations"
+                  ? "border-[#e5d9c5] bg-[#fffaf2]"
+                  : "hidden"
+              }
+            >
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <ShieldCheck className="h-4 w-4 text-[#8b5a2b]" />
+                      发票自动核验
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      对接阿里云 OCR（VerifyVATInvoice）或腾讯云 OCR（VatInvoiceVerifyNew）。开启后，新登记且待核验的发票原件会自动查验并回写结果；核验失败、限流或网络异常自动回落人工核验，不阻塞登记与付款流程。
+                    </CardDescription>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={
+                      invoiceVerificationView?.enabled
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        : invoiceVerificationView?.configured
+                          ? "border-amber-300 bg-amber-50 text-amber-700"
+                          : "border-slate-300 bg-white text-slate-600"
+                    }
+                  >
+                    {invoiceVerificationView?.enabled
+                      ? "已启用自动核验"
+                      : invoiceVerificationView?.configured
+                        ? "已配置，未启用"
+                        : "待配置"}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <form
+                  className="space-y-3"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    setInvoiceVerificationValidation(null);
+                    saveInvoiceVerificationConfiguration.mutate(
+                      invoiceVerificationForm
+                    );
+                  }}
+                >
+                  <label className="flex items-start gap-2 rounded-lg border border-[#e7d7bf] bg-white/85 px-3 py-2 text-sm text-slate-700">
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={invoiceVerificationForm.enabled}
+                      onCheckedChange={checked =>
+                        setInvoiceVerificationForm(current => ({
+                          ...current,
+                          enabled: checked === true,
+                        }))
+                      }
+                    />
+                    <span>
+                      <b>启用发票自动核验</b>
+                      <span className="mt-1 block text-xs leading-5 text-slate-500">
+                        开启后，会计或财务负责人登记发票分摊时，系统在后台自动调用所选服务商核验；每张发票每天最多查验 5 次，失败不改变会计认证状态。
+                      </span>
+                    </span>
+                  </label>
+                  <Field label="核验服务商">
+                    <Select
+                      value={invoiceVerificationForm.provider}
+                      onValueChange={value =>
+                        setInvoiceVerificationForm(current => ({
+                          ...current,
+                          provider: value as "aliyun" | "tencent",
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="aliyun">
+                          阿里云 OCR · VerifyVATInvoice
+                        </SelectItem>
+                        <SelectItem value="tencent">
+                          腾讯云 OCR · VatInvoiceVerifyNew
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {invoiceVerificationAliyunSelected ? (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <Field label="阿里云 AccessKey ID">
+                        <Input
+                          type="password"
+                          value={invoiceVerificationForm.aliyunAccessKeyId}
+                          placeholder={
+                            invoiceVerificationView?.aliyunAccessKeyIdConfigured
+                              ? `已安全托管（${invoiceVerificationView.aliyunAccessKeyIdPreview ?? "已配置"}）；留空保持不变`
+                              : "首次配置必须填写 AccessKey ID"
+                          }
+                          autoComplete="new-password"
+                          onChange={event =>
+                            setInvoiceVerificationForm(current => ({
+                              ...current,
+                              aliyunAccessKeyId: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field label="阿里云 AccessKey Secret">
+                        <Input
+                          type="password"
+                          value={invoiceVerificationForm.aliyunAccessKeySecret}
+                          placeholder={
+                            invoiceVerificationView?.aliyunAccessKeySecretConfigured
+                              ? `已安全托管（${invoiceVerificationView.aliyunAccessKeySecretPreview ?? "已配置"}）；留空保持不变`
+                              : "首次配置必须填写 AccessKey Secret"
+                          }
+                          autoComplete="new-password"
+                          onChange={event =>
+                            setInvoiceVerificationForm(current => ({
+                              ...current,
+                              aliyunAccessKeySecret: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <Field label="腾讯云 SecretId">
+                        <Input
+                          type="password"
+                          value={invoiceVerificationForm.tencentSecretId}
+                          placeholder={
+                            invoiceVerificationView?.tencentSecretIdConfigured
+                              ? `已安全托管（${invoiceVerificationView.tencentSecretIdPreview ?? "已配置"}）；留空保持不变`
+                              : "首次配置必须填写 SecretId"
+                          }
+                          autoComplete="new-password"
+                          onChange={event =>
+                            setInvoiceVerificationForm(current => ({
+                              ...current,
+                              tencentSecretId: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field label="腾讯云 SecretKey">
+                        <Input
+                          type="password"
+                          value={invoiceVerificationForm.tencentSecretKey}
+                          placeholder={
+                            invoiceVerificationView?.tencentSecretKeyConfigured
+                              ? `已安全托管（${invoiceVerificationView.tencentSecretKeyPreview ?? "已配置"}）；留空保持不变`
+                              : "首次配置必须填写 SecretKey"
+                          }
+                          autoComplete="new-password"
+                          onChange={event =>
+                            setInvoiceVerificationForm(current => ({
+                              ...current,
+                              tencentSecretKey: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field label="腾讯云 Region">
+                        <Input
+                          value={invoiceVerificationForm.tencentRegion}
+                          placeholder="ap-guangzhou"
+                          autoComplete="off"
+                          onChange={event =>
+                            setInvoiceVerificationForm(current => ({
+                              ...current,
+                              tencentRegion: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                    </div>
+                  )}
+                  <p className="rounded-lg bg-white/85 px-3 py-2 text-xs leading-5 text-slate-600">
+                    密钥采用服务端 AES-GCM 加密保存，不回显、不写入前端代码、导出文件或审计明文；配置列表仅显示掩码预览。数电票按 20 位发票号码 + 开票日期 + 价税合计查验；传统专票按不含税金额查验；传统增值税普通发票需在登记时填写校验码后 6 位。阿里云需开通 OCR「票证核验」并授权 AliyunOCRFullAccess，腾讯云需开通 OCR 服务。
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button
+                      type="submit"
+                      className="min-h-11 flex-1 bg-[#8b5a2b] hover:bg-[#6f4620]"
+                      disabled={
+                        saveInvoiceVerificationConfiguration.isPending ||
+                        invoiceVerificationMissingSecrets
+                      }
+                    >
+                      {saveInvoiceVerificationConfiguration.isPending
+                        ? "正在加密保存…"
+                        : "保存发票核验配置"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 sm:w-auto"
+                      disabled={
+                        testInvoiceVerificationConfiguration.isPending ||
+                        !invoiceVerificationSelectedConfigured
+                      }
+                      onClick={() => {
+                        setInvoiceVerificationValidation(null);
+                        testInvoiceVerificationConfiguration.mutate();
+                      }}
+                    >
+                      {testInvoiceVerificationConfiguration.isPending
+                        ? "正在校验…"
+                        : "测试发票核验连接"}
+                    </Button>
+                  </div>
+                  {invoiceVerificationValidation ? (
+                    <div className="rounded-lg border border-[#e7d7bf] bg-white px-3 py-2 text-xs leading-5 text-[#6f4620]">
+                      {invoiceVerificationValidation}
                     </div>
                   ) : null}
                 </form>
@@ -19701,6 +20039,26 @@ export default function AdminPage({
                                   <Button
                                     size="sm"
                                     variant="outline"
+                                    className="mr-1"
+                                    disabled={
+                                      verifyInvoice.isPending ||
+                                      !invoice.original ||
+                                      ["external_verified", "manual_verified", "not_required"].includes(
+                                        invoice.original.verificationStatus
+                                      )
+                                    }
+                                    onClick={() =>
+                                      verifyInvoice.mutate({
+                                        id: invoice.id,
+                                        projectId: Number(financeProjectId),
+                                      })
+                                    }
+                                  >
+                                    {verifyInvoice.isPending ? "核验中…" : "核验"}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
                                     onClick={() =>
                                       setDesktopRecordDetail({
                                         title: `发票审计 · ${invoice.invoiceNo}`,
@@ -19738,6 +20096,24 @@ export default function AdminPage({
                                                 status={invoice.status}
                                               />
                                             ),
+                                          },
+                                          {
+                                            label: "自动核验",
+                                            value: invoice.original
+                                              ? invoice.original
+                                                  .verificationStatus ===
+                                                "external_verified"
+                                                ? `已核验：${invoice.original.verificationReference ?? "外部验真"}`
+                                                : invoice.original
+                                                      .verificationStatus ===
+                                                    "failed"
+                                                  ? `核验异常：${invoice.original.verificationReference ?? "请人工复核"}`
+                                                  : invoice.original
+                                                        .verificationStatus ===
+                                                      "manual_verified"
+                                                    ? "已人工核验"
+                                                    : "待核验（可在系统设置开启自动核验后点击“核验”）"
+                                              : "未关联原件",
                                           },
                                         ],
                                       })

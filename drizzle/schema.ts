@@ -4430,6 +4430,8 @@ export const financialInvoiceOriginals = mysqlTable(
     /** 原始 PDF、OFD 或影像归档；旧数据允许为空，但新建电子凭证必须关联受控证据。 */
     evidenceId: bigint("evidenceId", { mode: "number" }),
     structuredPayloadJson: text("structuredPayloadJson"),
+    /** 传统增值税普通发票查验所需校验码后 6 位；数电票与专用发票可为空。 */
+    verifyCode: varchar("verifyCode", { length: 16 }),
     verificationStatus: mysqlEnum("verificationStatus", [
       "pending",
       "manual_verified",
