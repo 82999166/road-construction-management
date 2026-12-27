@@ -747,10 +747,9 @@ export default function ConstructionWorkspace({
             variant="outline"
             aria-label="施工管理帮助教程"
             title="施工管理帮助教程"
-            className="h-9 w-9 rounded-full p-0 text-base font-bold"
             onClick={() => setHelpOpen(true)}
           >
-            <span aria-hidden="true">?</span>
+            帮助
           </Button>
         </div>
       </div>
@@ -780,7 +779,7 @@ export default function ConstructionWorkspace({
                 ) : null}
               </div>
               <div
-                className={`grid min-w-0 grid-cols-2 gap-2 [&>div]:min-w-0 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
+                className={`grid min-w-0 grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))] gap-2 [&>div]:min-w-0 sm:grid-cols-2 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
               >
                 <div className="flex min-w-0 flex-col items-center justify-center text-center">
                   <Label

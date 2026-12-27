@@ -374,7 +374,7 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     -webkit-appearance: none;
     appearance: none;
     font-size: 1rem;
-    line-height: 1.25rem;
+    line-height: 2.75rem;
     text-align: left;
     overflow: hidden;
   }
@@ -391,7 +391,12 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
   [data-slot="alert-dialog-content"] input[type="month"]::-webkit-date-and-time-value,
   [data-slot="alert-dialog-content"] input[type="datetime-local"]::-webkit-date-and-time-value,
   [data-slot="alert-dialog-content"] input[type="time"]::-webkit-date-and-time-value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 2.75rem;
     margin: 0;
+    line-height: 1.25rem;
     text-align: left;
     white-space: nowrap;
   }
