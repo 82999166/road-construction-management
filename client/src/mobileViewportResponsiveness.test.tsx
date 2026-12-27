@@ -129,7 +129,12 @@ describe("移动端主流手机宽度自适应", () => {
     expect(select).toContain("max-w-full");
     expect(select).toContain("*:data-[slot=select-value]:truncate");
     expect(construction).not.toContain('text-[0.8125rem]');
-    expect(construction).toContain("h-11 w-full min-w-0 max-w-full px-2 text-base");
+    expect(construction).toContain(
+      "h-11 w-full min-w-0 max-w-full px-2 text-center text-base"
+    );
+    expect(construction).toContain(
+      'className="flex min-w-0 flex-col items-center justify-center text-center"'
+    );
   });
 
   it("移动端关键操作保持足够的触控高度", () => {

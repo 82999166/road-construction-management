@@ -746,9 +746,11 @@ export default function ConstructionWorkspace({
             size="sm"
             variant="outline"
             aria-label="施工管理帮助教程"
+            title="施工管理帮助教程"
+            className="h-9 w-9 rounded-full p-0 text-base font-bold"
             onClick={() => setHelpOpen(true)}
           >
-            ? 帮助
+            <span aria-hidden="true">?</span>
           </Button>
         </div>
       </div>
@@ -780,13 +782,16 @@ export default function ConstructionWorkspace({
               <div
                 className={`grid min-w-0 grid-cols-2 gap-2 [&>div]:min-w-0 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
               >
-                <div>
-                  <Label htmlFor="construction-date-from" className="whitespace-nowrap">
+                <div className="flex min-w-0 flex-col items-center justify-center text-center">
+                  <Label
+                    htmlFor="construction-date-from"
+                    className="whitespace-nowrap text-center"
+                  >
                     日报开始日期
                   </Label>
                   <Input
                     id="construction-date-from"
-                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-base sm:h-9 sm:text-sm"
+                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateFrom}
                     max={filter.dateTo || undefined}
@@ -795,13 +800,16 @@ export default function ConstructionWorkspace({
                     }
                   />
                 </div>
-                <div>
-                  <Label htmlFor="construction-date-to" className="whitespace-nowrap">
+                <div className="flex min-w-0 flex-col items-center justify-center text-center">
+                  <Label
+                    htmlFor="construction-date-to"
+                    className="whitespace-nowrap text-center"
+                  >
                     日报结束日期
                   </Label>
                   <Input
                     id="construction-date-to"
-                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-base sm:h-9 sm:text-sm"
+                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateTo}
                     min={filter.dateFrom || undefined}
