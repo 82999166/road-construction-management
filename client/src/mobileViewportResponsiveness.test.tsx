@@ -114,6 +114,24 @@ describe("移动端主流手机宽度自适应", () => {
     expect(machinery).toContain("flex flex-wrap gap-2");
   });
 
+  it("长项目名、原生日期控件与禁用下拉不再撑出视口或出现高度不一致", () => {
+    const css = source("src/index.css");
+    const construction = source("src/components/ConstructionWorkspace.tsx");
+    const select = source("src/components/ui/select.tsx");
+
+    expect(css).toContain("text-size-adjust: 100%");
+    expect(css).toContain("overflow-wrap: anywhere");
+    expect(css).toContain('[data-slot="select-trigger"] > [data-slot="select-value"]');
+    expect(css).toContain("text-overflow: ellipsis");
+    expect(css).toContain("select:disabled");
+    expect(css).toContain("height: 2.75rem");
+    expect(css).toContain('input[type="datetime-local"]');
+    expect(select).toContain("max-w-full");
+    expect(select).toContain("*:data-[slot=select-value]:truncate");
+    expect(construction).not.toContain('text-[0.8125rem]');
+    expect(construction).toContain("h-11 w-full min-w-0 max-w-full px-2 text-base");
+  });
+
   it("移动端关键操作保持足够的触控高度", () => {
     expect(source("src/pages/MobileProfilePage.tsx")).toContain("inline-flex min-h-10 items-center gap-1 text-xs text-[#e8cfb2]");
     expect(source("src/pages/MobileEvidencePage.tsx")).toContain("inline-flex min-h-10 shrink-0 items-center gap-1");

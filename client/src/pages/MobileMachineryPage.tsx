@@ -1413,7 +1413,7 @@ export default function MobileMachineryPage() {
                   setMachineId(Number(value));
                 }}
               >
-                <SelectTrigger className="min-w-0 max-w-full bg-white">
+                <SelectTrigger className="h-11 w-full min-w-0 max-w-full bg-white">
                   <SelectValue placeholder="选择机械" />
                 </SelectTrigger>
                 <SelectContent>

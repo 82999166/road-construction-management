@@ -736,7 +736,7 @@ export default function MobileConstructionPage() {
             >
               <SelectTrigger
                 id="construction-project"
-                className="mt-1 border-white/15 bg-white/10 text-[#fff7ea]"
+                className="mt-1 h-11 w-full min-w-0 border-white/15 bg-white/10 text-[#fff7ea]"
               >
                 <SelectValue placeholder="请选择已授权项目" />
               </SelectTrigger>

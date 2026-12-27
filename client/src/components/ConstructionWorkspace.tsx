@@ -565,7 +565,7 @@ export default function ConstructionWorkspace({
     }
   }
   const selectClass =
-    "min-h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm";
+    "h-11 min-h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 pr-8 text-base sm:h-10 sm:text-sm";
   async function printDetail(report: ConstructionWorkspaceReport) {
     const revision = detailContext.current.revision;
     const contextRevision = outputContext.current.revision;
@@ -786,7 +786,7 @@ export default function ConstructionWorkspace({
                   </Label>
                   <Input
                     id="construction-date-from"
-                    className="mt-1 h-10 w-full min-w-0 max-w-full px-2 text-[0.8125rem] sm:h-9 sm:text-sm"
+                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-base sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateFrom}
                     max={filter.dateTo || undefined}
@@ -801,7 +801,7 @@ export default function ConstructionWorkspace({
                   </Label>
                   <Input
                     id="construction-date-to"
-                    className="mt-1 h-10 w-full min-w-0 max-w-full px-2 text-[0.8125rem] sm:h-9 sm:text-sm"
+                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-base sm:h-9 sm:text-sm"
                     type="date"
                     value={filter.dateTo}
                     min={filter.dateFrom || undefined}

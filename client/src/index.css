@@ -253,6 +253,9 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     width: 100%;
     min-width: 0;
     overflow-x: clip;
+    /* 阻止 iOS 横竖屏或系统字号放大时自动放大文字导致控件被撑出视口。 */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   .mobile-viewport-shell {
@@ -263,6 +266,8 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     box-shadow: none;
     padding-right: env(safe-area-inset-right);
     padding-left: env(safe-area-inset-left);
+    /* 长项目名、单位名和连续编号允许断行，不再把卡片或筛选区顶出屏幕。 */
+    overflow-wrap: anywhere;
   }
 
   .mobile-bottom-navigation {
@@ -283,6 +288,7 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     max-width: calc(100vw - 1.5rem) !important;
     min-width: 0 !important;
     overflow-x: hidden;
+    overflow-wrap: anywhere;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 
@@ -297,32 +303,97 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     min-width: 0;
   }
 
-  /* iOS Safari 原生日期/月份控件默认带大留白且常忽略固定高度；统一外观后与普通输入框同高、左对齐。 */
+  /* 网格子项统一允许收缩，避免某个长日期/长下拉的最小内容宽度把整行挤出屏幕。 */
+  .mobile-viewport-shell :where(.grid > *) {
+    min-width: 0;
+  }
+
+  /* 移动端下拉当前值过长时省略显示，避免长项目名、机械名把选择框撑出容器。 */
+  .mobile-viewport-shell [data-slot="select-trigger"] > [data-slot="select-value"],
+  [data-slot="dialog-content"] [data-slot="select-trigger"] > [data-slot="select-value"],
+  [data-slot="alert-dialog-content"] [data-slot="select-trigger"] > [data-slot="select-value"] {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 原生下拉统一外观与高度：禁用态（如审核待办仅待审核）与可用态保持同一高度和可读文字。 */
+  .mobile-viewport-shell select,
+  [data-slot="dialog-content"] select,
+  [data-slot="alert-dialog-content"] select {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding-right: 2rem;
+    font-size: 1rem;
+    line-height: 1.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237a4728' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 0.875rem 0.875rem;
+  }
+
+  .mobile-viewport-shell select:disabled,
+  [data-slot="dialog-content"] select:disabled,
+  [data-slot="alert-dialog-content"] select:disabled {
+    opacity: 1;
+    color: #64748b;
+    -webkit-text-fill-color: #64748b;
+    background-color: #eef2f6;
+    border-color: #cbd5e1;
+    cursor: not-allowed;
+  }
+
+  /* iOS Safari 原生日期/时间控件默认带大留白、字号不足 16px 时聚焦还会自动放大页面；
+   * 统一为 16px 字号、44px 高度和左对齐，防止值较长时撑出筛选区或弹窗。 */
   .mobile-viewport-shell input[type="date"],
   .mobile-viewport-shell input[type="month"],
+  .mobile-viewport-shell input[type="datetime-local"],
+  .mobile-viewport-shell input[type="time"],
   [data-slot="dialog-content"] input[type="date"],
   [data-slot="dialog-content"] input[type="month"],
+  [data-slot="dialog-content"] input[type="datetime-local"],
+  [data-slot="dialog-content"] input[type="time"],
   [data-slot="alert-dialog-content"] input[type="date"],
-  [data-slot="alert-dialog-content"] input[type="month"] {
+  [data-slot="alert-dialog-content"] input[type="month"],
+  [data-slot="alert-dialog-content"] input[type="datetime-local"],
+  [data-slot="alert-dialog-content"] input[type="time"] {
     display: block;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
     max-width: 100%;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding-top: 0;
+    padding-bottom: 0;
     -webkit-appearance: none;
     appearance: none;
-    line-height: 1.25;
+    font-size: 1rem;
+    line-height: 1.25rem;
     text-align: left;
+    overflow: hidden;
   }
 
   .mobile-viewport-shell input[type="date"]::-webkit-date-and-time-value,
   .mobile-viewport-shell input[type="month"]::-webkit-date-and-time-value,
+  .mobile-viewport-shell input[type="datetime-local"]::-webkit-date-and-time-value,
+  .mobile-viewport-shell input[type="time"]::-webkit-date-and-time-value,
   [data-slot="dialog-content"] input[type="date"]::-webkit-date-and-time-value,
   [data-slot="dialog-content"] input[type="month"]::-webkit-date-and-time-value,
+  [data-slot="dialog-content"] input[type="datetime-local"]::-webkit-date-and-time-value,
+  [data-slot="dialog-content"] input[type="time"]::-webkit-date-and-time-value,
   [data-slot="alert-dialog-content"] input[type="date"]::-webkit-date-and-time-value,
-  [data-slot="alert-dialog-content"] input[type="month"]::-webkit-date-and-time-value {
+  [data-slot="alert-dialog-content"] input[type="month"]::-webkit-date-and-time-value,
+  [data-slot="alert-dialog-content"] input[type="datetime-local"]::-webkit-date-and-time-value,
+  [data-slot="alert-dialog-content"] input[type="time"]::-webkit-date-and-time-value {
     margin: 0;
     text-align: left;
+    white-space: nowrap;
   }
 
   [data-slot="dialog-content"] .grid[class*="grid-cols-"],
