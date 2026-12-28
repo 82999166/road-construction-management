@@ -141,10 +141,6 @@ function getTodayText() {
   return toDeviceDateInput();
 }
 
-function formatReportDateTime(value: Date | string) {
-  return formatChinaDateTime(value);
-}
-
 function getBusinessDateText(value: Date | string | null | undefined) {
   return formatChinaDate(value);
 }
@@ -236,7 +232,6 @@ export default function MobileConstructionPage() {
   const [pendingEvidencePreviews, setPendingEvidencePreviews] = useState<
     string[]
   >([]);
-  const [reportCapturedAt, setReportCapturedAt] = useState(() => new Date());
   const [weatherCoordinates, setWeatherCoordinates] = useState<{
     latitude: number;
     longitude: number;
@@ -551,7 +546,6 @@ export default function MobileConstructionPage() {
   function openCreate() {
     setEditingId(null);
     setDraft({ ...emptyDraft, reportDate: getTodayText() });
-    setReportCapturedAt(new Date());
     setWeatherCoordinates(null);
     setWeatherAddress("");
     pendingEvidencePreviews.forEach(url => URL.revokeObjectURL(url));
@@ -591,7 +585,6 @@ export default function MobileConstructionPage() {
       issuePriority: report.issuePriority ?? null,
       progressPercent: String(report.progressPercent ?? 0),
     });
-    setReportCapturedAt(new Date());
     setWeatherCoordinates(null);
     pendingEvidencePreviews.forEach(url => URL.revokeObjectURL(url));
     setPendingEvidenceFiles([]);
@@ -867,11 +860,11 @@ export default function MobileConstructionPage() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex items-end gap-2">
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor="report-date">日期 + 时间</Label>
+                <div className="min-w-0 flex-[3]">
+                  <Label htmlFor="report-date">日期</Label>
                   <Input
                     id="report-date"
-                    className="mt-1 h-11 w-full min-w-0"
+                    className="mt-1 w-full min-w-0"
                     type="date"
                     value={draft.reportDate}
                     onChange={event =>
@@ -882,7 +875,7 @@ export default function MobileConstructionPage() {
                     }
                   />
                 </div>
-                <div className="w-24 shrink-0">
+                <div className="min-w-0 flex-[2]">
                   <Label htmlFor="report-weather">天气</Label>
                   <Select
                     value={draft.weather}
@@ -896,7 +889,7 @@ export default function MobileConstructionPage() {
                   >
                     <SelectTrigger
                       id="report-weather"
-                      className="mt-1 h-11 w-full min-w-0"
+                      className="mt-1 w-full min-w-0"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -919,12 +912,9 @@ export default function MobileConstructionPage() {
                   </Select>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[0.6875rem] leading-4">
-                <p className="text-[#8f7566]">
-                  {formatReportDateTime(reportCapturedAt)}
-                </p>
-                <p className="text-[#47744d]">{weatherStatus}</p>
-              </div>
+              <p className="text-[0.6875rem] leading-4 text-[#47744d]">
+                {weatherStatus}
+              </p>
             </div>
             <div>
               <Label htmlFor="report-area">施工部位 / 作业面</Label>

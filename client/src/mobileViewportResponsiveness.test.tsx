@@ -153,6 +153,25 @@ describe("移动端主流手机宽度自适应", () => {
     expect(editor).toContain('<div className="flex min-w-0 gap-2">');
   });
 
+  it("弹窗折叠为单列后不再被 col-span 子项撑出第二列，日报行日期与天气等高", () => {
+    const css = source("src/index.css");
+    const mobileConstruction = source("src/pages/MobileConstructionPage.tsx");
+
+    expect(css).toContain(
+      '[data-slot="dialog-content"] .grid[class*="grid-cols-"] > *'
+    );
+    expect(css).toContain("grid-column: auto");
+    expect(css).toContain('[data-slot="dialog-content"] [data-slot="select-trigger"]');
+    expect(mobileConstruction).toContain('htmlFor="report-date">日期</Label>');
+    expect(mobileConstruction).not.toContain("日期 + 时间");
+    expect(mobileConstruction).not.toContain("formatReportDateTime");
+    expect(mobileConstruction).toContain("min-w-0 flex-[3]");
+    expect(mobileConstruction).toContain("min-w-0 flex-[2]");
+    expect(mobileConstruction).toContain(
+      'className="mt-1 w-full min-w-0"\n                    >\n                      <SelectValue />'
+    );
+  });
+
   it("移动端关键操作保持足够的触控高度", () => {
     expect(source("src/pages/MobileProfilePage.tsx")).toContain("inline-flex min-h-10 items-center gap-1 text-xs text-[#e8cfb2]");
     expect(source("src/pages/MobileEvidencePage.tsx")).toContain("inline-flex min-h-10 shrink-0 items-center gap-1");

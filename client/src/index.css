@@ -388,6 +388,13 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
     line-height: 1.25rem;
   }
 
+  /* 弹窗内 Radix 下拉触发器同样统一 44px：组件基础类 data-[size=default]:h-9
+   * 的特异性会压过页面传入的 h-11，这里用 min-height 兜底保证与日期/输入等高。 */
+  [data-slot="dialog-content"] [data-slot="select-trigger"],
+  [data-slot="alert-dialog-content"] [data-slot="select-trigger"] {
+    min-height: 2.75rem;
+  }
+
   .mobile-viewport-shell input[type="date"]::-webkit-date-and-time-value,
   .mobile-viewport-shell input[type="month"]::-webkit-date-and-time-value,
   .mobile-viewport-shell input[type="datetime-local"]::-webkit-date-and-time-value,
@@ -413,6 +420,14 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
   [data-slot="dialog-content"] .grid[class*="grid-cols-"],
   [data-slot="alert-dialog-content"] .grid[class*="grid-cols-"] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 折叠为单列后，带 col-span-* 的子项仍会为隐式网格撑出第二列（按内容定宽），
+   * 自动放置的相邻子项被挤进第二列，形成“窄左宽右”的错位并排；
+   * 统一重置列跨度，让所有子项真正回到单列。 */
+  [data-slot="dialog-content"] .grid[class*="grid-cols-"] > *,
+  [data-slot="alert-dialog-content"] .grid[class*="grid-cols-"] > * {
+    grid-column: auto;
   }
 }
 

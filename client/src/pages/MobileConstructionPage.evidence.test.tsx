@@ -75,7 +75,12 @@ describe("移动端施工日报关联影像与工作区集成", () => {
         .replace(/,([})\]])/g, "$1")
     );
     expect(source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")).toContain(
-      "return formatChinaDateTime(value);"
+      "formatChinaDateTime(capturedAt)"
+        .replace(/\s+/g, "")
+        .replace(/,([})\]])/g, "$1")
+    );
+    expect(source.replace(/\s+/g, "").replace(/,([})\]])/g, "$1")).not.toContain(
+      "formatReportDateTime"
         .replace(/\s+/g, "")
         .replace(/,([})\]])/g, "$1")
     );
