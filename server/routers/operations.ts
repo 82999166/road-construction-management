@@ -169,6 +169,7 @@ import { chinaBusinessDate } from "../services/chinaBusinessTime";
 import {
   calculateMachineLeaseAmount,
   calculateMachineLeaseStatusSummary,
+  calculateMachineMonthlyStatement,
   buildMachineLeaseBillingDays,
   type MachineLeaseStatusPeriod,
 } from "../services/machineLeaseStatus";
@@ -1254,69 +1255,6 @@ function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-/** 会计模板使用固定 30 天月、每天 10 小时的换算口径；所有派生金额均在服务端取两位小数。 */
-function calculateMonthlyMachineStatement(input: {
-  billingType: "monthly" | "daily" | "hourly" | "shift";
-  rate: number;
-  machineBillableRatio?: number;
-  overtimeHourlyRate: number;
-  machineWorkDays: number;
-  machineOvertimeHours: number;
-  driverMonthlyWage: number;
-  driverWorkDays: number;
-  driverOvertimeHours: number;
-  repairAmount: number;
-  fuelLiters: number;
-  fuelAmount: number;
-}) {
-  const machineBaseOutput =
-    input.billingType === "monthly"
-      ? roundMoney(
-          (input.rate / 30) * input.machineWorkDays *
-            (input.machineBillableRatio ?? 1)
-        )
-      : roundMoney(
-          input.rate * input.machineWorkDays * (input.machineBillableRatio ?? 1)
-        );
-  const machineOvertimeRate =
-    input.overtimeHourlyRate > 0
-      ? input.overtimeHourlyRate
-      : input.billingType === "monthly"
-        ? input.rate / 30 / 10
-        : 0;
-  const machineOvertimeOutput = roundMoney(
-    machineOvertimeRate * input.machineOvertimeHours
-  );
-  const totalOutput = roundMoney(machineBaseOutput + machineOvertimeOutput);
-  const driverBaseWage = roundMoney(
-    (input.driverMonthlyWage / 30) * input.driverWorkDays
-  );
-  const driverOvertimeWage = roundMoney(
-    (input.driverMonthlyWage / 30 / 10) * input.driverOvertimeHours
-  );
-  const driverTotalWage = roundMoney(driverBaseWage + driverOvertimeWage);
-  /** 会计模板的“机械分成”口径不扣油费： (总产值 - 司机总工资 - 维修费) ÷ 2。油耗和油费单列审计。 */
-  const shareBaseAmount = roundMoney(
-    totalOutput - driverTotalWage - input.repairAmount
-  );
-  const machineShareAmount = roundMoney(shareBaseAmount / 2);
-  const deductionAmount = roundMoney(
-    driverTotalWage + input.repairAmount + input.fuelAmount
-  );
-  return {
-    machineBaseOutput,
-    machineOvertimeOutput,
-    totalOutput,
-    driverOvertimeWage,
-    driverTotalWage,
-    repairAmount: roundMoney(input.repairAmount),
-    fuelLiters: roundMoney(input.fuelLiters),
-    fuelAmount: roundMoney(input.fuelAmount),
-    deductionAmount,
-    shareBaseAmount,
-    machineShareAmount,
-  };
-}
 
 /** 运单号以日期、时间、秒为主体；同一进程同秒并发时只追加短序号避免冲突。 */
 
@@ -3945,10 +3883,11 @@ async function buildMachineMonthlyStatementPreview(
     (sum, item) => sum + Number(item.amount),
     0
   );
-  const statement = calculateMonthlyMachineStatement({
+  const statement = calculateMachineMonthlyStatement({
     billingType: rule.billingType,
     rate: Number(rule.rate),
-    machineBillableRatio: leaseStatus.billableRatio,
+    periodDays: leaseStatus.totalDays,
+    pausedDays: leaseStatus.pausedDays,
     overtimeHourlyRate: Number(rule.overtimeHourlyRate),
     machineWorkDays: input.machineWorkDays,
     machineOvertimeHours: input.machineOvertimeHours,
@@ -4805,7 +4744,7 @@ export const machineryRouter = router({
               period.status === "paused" &&
               !stoppedMachineIds.has(period.machineId) &&
               machineLeaseDateText(period.startsOn) <= todayText &&
-              (!period.endsOn || machineLeaseDateText(period.endsOn) >= todayText)
+              (!period.endsOn || machineLeaseDateText(period.endsOn) > todayText)
           )
           .map(period => period.machineId)
       );
@@ -6059,10 +5998,11 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         (sum, item) => sum + Number(item.amount),
         0
       );
-      const statement = calculateMonthlyMachineStatement({
+      const statement = calculateMachineMonthlyStatement({
         billingType: rule.billingType,
         rate: Number(rule.rate),
-        machineBillableRatio: leaseStatus.billableRatio,
+        periodDays: leaseStatus.totalDays,
+        pausedDays: leaseStatus.pausedDays,
         overtimeHourlyRate: Number(rule.overtimeHourlyRate),
         machineWorkDays: input.machineWorkDays,
         machineOvertimeHours: input.machineOvertimeHours,
@@ -7349,11 +7289,9 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           ? roundMoney(Number(selectedRule.rate) * leaseStatus.billableRatio)
           : selectedRule.billingType === "daily"
             ? roundMoney(Number(selectedRule.rate) * leaseStatus.billableDays)
-            : roundMoney(
-                Number(selectedRule.rate) *
-                  input.leaseUsageUnits *
-                  leaseStatus.billableRatio
-              );
+            : leaseStatus.fullyStopped
+              ? 0
+              : roundMoney(Number(selectedRule.rate) * input.leaseUsageUnits);
       let settlement;
       try {
         settlement = calculateMachineSettlement({

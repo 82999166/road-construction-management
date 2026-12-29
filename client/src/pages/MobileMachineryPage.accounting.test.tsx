@@ -49,6 +49,11 @@ describe("移动端机械会计月度明细", () => {
     );
     expect(source).toContain("occurredAt: toDeviceDateTimeInput()");
     expect(source).toContain("成本记录");
+    expect(source).toContain("机械业务详情");
+    expect(source).toContain("租金详细账单");
+    expect(source).toContain("加油与日费用");
+    expect(source).toContain("MACHINERY_DETAIL_TABS");
+    expect(source).toContain("setDetailMachineId(machine.id)");
     expect(source).not.toContain('<TabsTrigger value="costs"');
     expect(source).toContain("createWatermarkedCostImage");
     expect(source).toContain("trpc.evidence.upload.useMutation");

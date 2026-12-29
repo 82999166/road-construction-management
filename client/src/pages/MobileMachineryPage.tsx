@@ -66,7 +66,7 @@ import MachineryCostWorkspace from "@/components/MachineryCostWorkspace";
 import MachineLeaseStatusDialog from "@/components/MachineLeaseStatusDialog";
 import MachineCostEditDialog, { type MachineCostEditTarget } from "@/components/MachineCostEditDialog";
 import { BusinessWorkspaceNavigation } from "@/components/BusinessWorkspaceNavigation";
-import { MACHINERY_WORKSPACE_TABS } from "@/lib/machineryWorkspace";
+import { MACHINERY_DETAIL_TABS, MACHINERY_WORKSPACE_TABS, machineryStatus, type MachineryDetailTab } from "@/lib/machineryWorkspace";
 import { toast } from "sonner";
 import { formatAmount, formatQuantity } from "@shared/numberFormat";
 import { useAuth } from "../_core/hooks/useAuth";
@@ -393,6 +393,8 @@ export default function MobileMachineryPage() {
     remarks: "",
   });
   const [leaseUsageUnits, setLeaseUsageUnits] = useState("1");
+  const [detailMachineId, setDetailMachineId] = useState<number | null>(null);
+  const [detailTab, setDetailTab] = useState<MachineryDetailTab>("basic");
   const [dailyOperationDraft, setDailyOperationDraft] = useState(
     EMPTY_DAILY_OPERATION_DRAFT
   );
@@ -631,13 +633,21 @@ export default function MobileMachineryPage() {
     { ...detailInput, period },
     {
       enabled:
-        activeTab === "archives" &&
+        (activeTab === "archives" || detailMachineId === selectedMachineId) &&
         isAuthenticated &&
         Boolean(selectedProjectId) &&
         Boolean(selectedMachineId),
       retry: false,
     }
   );
+  const detailMaintenance = trpc.admin.assetMaintenance.list.useQuery(undefined, {
+    enabled:
+      isSuperAdmin &&
+      detailMachineId === selectedMachineId &&
+      detailTab === "maintenance" &&
+      isAuthenticated,
+    retry: false,
+  });
   const leaseStatusPeriods = trpc.machinery.listLeaseStatusPeriods.useQuery(
     detailInput,
     {
@@ -1642,7 +1652,11 @@ export default function MobileMachineryPage() {
                           <div className="flex items-start justify-between gap-3">
                             <button
                               className="min-w-0 text-left"
-                              onClick={() => setMachineId(machine.id)}
+                              onClick={() => {
+                                setMachineId(machine.id);
+                                setDetailTab("basic");
+                                setDetailMachineId(machine.id);
+                              }}
                             >
                               <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-semibold">
@@ -1847,6 +1861,155 @@ export default function MobileMachineryPage() {
                       </Card>
                     );
                   })}
+                  <Dialog
+                    open={detailMachineId === selectedMachineId && Boolean(selectedMachine)}
+                    onOpenChange={open => {
+                      if (!open) setDetailMachineId(null);
+                    }}
+                  >
+                    <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] overflow-y-auto p-4">
+                      <DialogHeader>
+                        <DialogTitle>{selectedMachine?.name || "机械"} · 机械业务详情</DialogTitle>
+                      </DialogHeader>
+                      <BusinessWorkspaceNavigation
+                        tabs={MACHINERY_DETAIL_TABS}
+                        value={detailTab}
+                        onValueChange={setDetailTab}
+                        label="机械详情分区"
+                      />
+                      {detailTab === "basic" ? (
+                        <div className="space-y-3 text-sm">
+                          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#fcf8f2] p-3 text-xs text-[#6d4b3a]">
+                            <p>编号：{selectedMachine?.code}</p>
+                            <p>型号：{selectedMachine?.model || "未登记"}</p>
+                            <p>资产/车牌：{selectedMachine?.plateOrAssetNo || "未登记"}</p>
+                            <p>油箱：{selectedMachine?.fuelTankCapacityLiters ? `${formatQuantityValue(selectedMachine.fuelTankCapacityLiters)} L` : "未登记"}</p>
+                            <p>驾驶员：{selectedMachine?.driverName || "未登记"}</p>
+                            <p>手机：{selectedMachine?.driverPhone || "未登记"}</p>
+                            <p>操作员：{selectedMachine?.operatorName || "未绑定"}</p>
+                            <p>老板：{selectedMachine?.ownerName || "未绑定"}</p>
+                            <p className="col-span-2">产权：{selectedMachine?.ownership === "leased" ? "外租" : "自有"} · {selectedMachine?.supplierName || "—"}</p>
+                            <p className="col-span-2">合同：{selectedMachine?.leaseTerms ? `${selectedMachine.leaseTerms.billingType === "monthly" ? "月租" : selectedMachine.leaseTerms.billingType === "daily" ? "日租" : selectedMachine.leaseTerms.billingType === "hourly" ? "小时租" : "台班"} ${formatMoney(selectedMachine.leaseTerms.rate)}` : "未配置计价规则"}</p>
+                          </div>
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                            <p className="font-semibold">租金状态</p>
+                            <p className="mt-1">
+                              {selectedMachine?.leaseStopped
+                                ? "已停止计租"
+                                : machineAnalysis.data?.leaseStatus?.pausedDays
+                                  ? `暂停 ${machineAnalysis.data.leaseStatus.pausedDays} 天不计租，恢复当日起重新计租`
+                                  : selectedMachine?.leasePaused
+                                    ? "暂停作业中，不计租金"
+                                    : "正常计租"}
+                            </p>
+                            {leaseStatusPeriods.data?.map(row => (
+                              <p key={row.id} className="mt-1">
+                                {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || (row.status === "paused" ? "暂停中" : "永久")} · {row.reason}
+                              </p>
+                            ))}
+                          </div>
+                          <div className="rounded-xl border bg-white p-3">
+                            <div className="flex items-end justify-between gap-2">
+                              <div>
+                                <p className="font-semibold">租金详细账单</p>
+                                <p className="text-xs text-[#8f7566]">起租 {machineAnalysis.data?.leaseBilling?.startOn || "未配置"} · 截止 {machineAnalysis.data?.leaseBilling?.asOfOn || "—"}</p>
+                              </div>
+                              <p className="font-semibold text-[#47754d]">{formatMoney(machineAnalysis.data?.leaseBilling?.totalAmount)}</p>
+                            </div>
+                            {machineAnalysis.data?.leaseBilling?.startOn ? (
+                              <>
+                                <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-[#6d4b3a]">
+                                  <span>自然日 {machineAnalysis.data.leaseBilling.totalDays} 天</span>
+                                  <span>有效计租 {machineAnalysis.data.leaseBilling.billableDays} 天</span>
+                                  <span>暂停 {machineAnalysis.data.leaseBilling.pausedDays} 天</span>
+                                  <span>停止 {machineAnalysis.data.leaseBilling.stoppedDays} 天</span>
+                                </div>
+                                <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                                  {machineAnalysis.data.leaseBilling.days.slice().reverse().map(day => (
+                                    <div key={day.date} className="flex items-center justify-between gap-2 rounded-lg bg-[#fcf8f2] px-2 py-1.5 text-xs">
+                                      <span>{day.date} · {day.status === "billable" ? "正常计租" : day.status === "paused" ? "暂停" : day.status === "stopped" ? "已停止" : "无计价规则"}</span>
+                                      <span className="font-medium">{formatMoney(day.amount)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </>
+                            ) : (
+                              <p className="mt-2 text-xs text-[#8f7566]">尚未配置有效租金合同，暂时无法生成累计账单。</p>
+                            )}
+                          </div>
+                          <div className="rounded-xl border bg-white p-3">
+                            <p className="font-semibold">加油与日费用</p>
+                            <p className="mt-1 text-xs text-[#8f7566]">{period} 日凭证，油料来自柴油领用台账。</p>
+                            {machineAnalysis.isLoading ? <p className="mt-2 text-xs">正在读取日费用…</p> : null}
+                            <div className="mt-2 space-y-2">
+                              {(machineAnalysis.data?.daily ?? []).map(row => (
+                                <div key={row.date} className="rounded-lg bg-[#fcf8f2] p-2 text-xs text-[#6d4b3a]">
+                                  <div className="flex justify-between gap-2 font-medium">
+                                    <span>{row.date}</span>
+                                    <span>{formatMoney(row.netIncome)}</span>
+                                  </div>
+                                  <p className="mt-1">加油 {formatQuantityValue(row.fuelLiters)} L · {formatMoney(row.fuelAmount)}</p>
+                                  <p>加班 {formatQuantityValue(row.overtimeHours)} 小时 · {formatMoney(row.overtimeAmount)}</p>
+                                  <p>维修 {formatMoney(row.repairAmount)} · 保养 {formatMoney(row.maintenanceAmount)} · 配件 {formatMoney(row.partsAmount)}</p>
+                                </div>
+                              ))}
+                              {!machineAnalysis.isLoading && !machineAnalysis.data?.daily.length ? (
+                                <p className="text-xs text-[#8f7566]">本期暂无加油或日费用记录。</p>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+                      {detailTab === "overtime" ? (
+                        <MachineryOvertimeLedger
+                          projectId={selectedProjectId}
+                          period={period}
+                          machineId={selectedMachineId}
+                          active={detailTab === "overtime"}
+                          onCreate={() => openDailyOperationDialog(selectedMachineId)}
+                        />
+                      ) : null}
+                      {detailTab === "costs" ? (
+                        <MachineryCostWorkspace
+                          projectId={selectedProjectId}
+                          period={period}
+                          machineId={selectedMachineId}
+                          active={detailTab === "costs"}
+                          onCreate={() => openCostDialog(selectedMachineId)}
+                        />
+                      ) : null}
+                      {detailTab === "maintenance" ? (
+                        <div className="space-y-2 text-sm">
+                          <p className="text-xs text-[#8f7566]">维保采购与维修保养，作废记录仅供审计。</p>
+                          {(machineAnalysis.data?.partsPurchases ?? []).map(row => (
+                            <div key={row.id} className="rounded-lg border p-3 text-xs">
+                              <p>{row.itemDescription} · {formatMoney(row.amount)}</p>
+                              <p className="mt-1 text-[#8f7566]">{row.orderNo} · {formatChinaDate(row.orderedAt)} · {row.hasInvoice ? "有发票" : "无发票"}</p>
+                            </div>
+                          ))}
+                          {!isSuperAdmin ? <p className="text-xs text-[#8f7566]">维修保养档案仅超级管理员可查看。</p> : null}
+                          {(detailMaintenance.data ?? [])
+                            .filter(row => row.projectId === selectedProjectId && row.assetType === "machine" && row.assetId === selectedMachineId)
+                            .map(row => (
+                              <div key={row.id} className="rounded-lg border p-3 text-xs">
+                                {formatChinaDate(row.occurredAt)} · {row.costCategory === "repair" ? "维修" : "保养"} · {row.serviceProvider || "未登记服务单位"} · {formatMoney(row.amount)} · {machineryStatus(row.status)}
+                              </div>
+                            ))}
+                        </div>
+                      ) : null}
+                      {detailTab === "settlements" ? (
+                        <div className="space-y-2 text-sm">
+                          <p className="text-xs text-[#8f7566]">月结历史快照，不在手机端重算已入账金额。</p>
+                          {(machineAnalysis.data?.monthly ?? []).map(row => (
+                            <div key={row.id} className="rounded-lg border p-3 text-xs">
+                              {row.period} · {machineryStatus(row.status)} · 月结应付 {formatMoney(row.machineShareAmount)}
+                            </div>
+                          ))}
+                          {!machineAnalysis.data?.monthly.length ? <p className="text-xs text-[#8f7566]">暂无月结记录。</p> : null}
+                        </div>
+                      ) : null}
+                    </DialogContent>
+                  </Dialog>
                   <Card className="border-0 bg-[#f7fbf9] shadow-[0_6px_18px_rgba(71,42,30,.06)]">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between gap-3">

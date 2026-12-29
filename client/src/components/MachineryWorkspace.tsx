@@ -848,7 +848,7 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                         {analysis.data?.leaseStatus?.fullyStopped
                           ? "已停止计租"
                           : analysis.data?.leaseStatus?.pausedDays
-                            ? `暂停 ${analysis.data.leaseStatus.pausedDays} 天，剩余按有效天数计租`
+                            ? `暂停 ${analysis.data.leaseStatus.pausedDays} 天不计租，恢复当日起重新计租`
                             : "正常计租"}
                       </p>
                     </div>
