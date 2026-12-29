@@ -181,6 +181,27 @@ describe("机械统一工作区行为", () => {
     expect(mobile).toContain("在设备台账对应设备操作");
     expect(mobile).not.toContain('window.prompt("暂停开始日期');
   });
+  it("暂停作业不强制恢复日期：留空表示暂停中，恢复后可在记录里补录", () => {
+    const dialog = source("MachineLeaseStatusDialog");
+    expect(dialog).not.toContain("请选择恢复计租日期");
+    expect(dialog).toContain("恢复计租日期（可选）");
+    expect(dialog).toContain("留空表示暂停中");
+    expect(dialog).toContain("补录恢复日期");
+    expect(dialog).toContain("修改恢复日期");
+    expect(dialog).toContain("updatePausedLeaseStatusPeriod");
+  });
+  it("暂停/停租状态在设备列表及时可见，不再只显示作业中", () => {
+    const s = source("MachineryWorkspace");
+    expect(s).toContain("leasePaused");
+    expect(s).toContain("暂停作业中");
+    const mobile = readFileSync(
+      new URL("../pages/MobileMachineryPage.tsx", import.meta.url),
+      "utf8"
+    );
+    expect(mobile).toContain("machine.leasePaused");
+    expect(mobile).toContain("暂停作业中");
+    expect(mobile).toContain("已停止计租");
+  });
   it("当前栏目控制query enabled且切项目重置选机、弹窗，表单打开禁切项目", () => {
     const s = source("MachineryWorkspace");
     expect(s).toContain('tab === "archives"');

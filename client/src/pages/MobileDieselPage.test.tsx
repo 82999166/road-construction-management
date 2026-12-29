@@ -36,4 +36,28 @@ describe("移动柴油管理操作窗口", () => {
   it("未知柴油领用状态使用中文安全回退，不将内部枚举展示给用户", () => {
     expect(source).toContain('} as Record<string, string>)[status] ?? "待处理"');
   });
+
+  it("提供当天/本月/全部时间维度与按车辆、按机械的筛选条件", () => {
+    expect(source).toContain('useState<"day" | "month" | "all">("day")');
+    expect(source).toContain('["day", "当天"], ["month", "本月"], ["all", "全部"]');
+    expect(source).toContain('["all", "全部"], ["vehicle", "车辆"], ["machine", "机械"]');
+    expect(source).toContain("diesel-asset-select");
+    expect(source).toContain("vehicleId:");
+    expect(source).toContain("machineId:");
+  });
+
+  it("列表标题随筛选展示，默认显示当天加油记录", () => {
+    expect(source).toContain('"当天加油记录"');
+    expect(source).toContain('"本月加油记录"');
+    expect(source).toContain('"全部加油记录"');
+  });
+
+  it("点进记录可查看加油详情，并展示当天、当月与累计三档汇总", () => {
+    expect(source).toContain("mobileRecordDetail");
+    expect(source).toContain("setDetailRecordId(record.id)");
+    expect(source).toContain("当天汇总");
+    expect(source).toContain("当月汇总");
+    expect(source).toContain("累计汇总");
+    expect(source).toContain("汇总口径：该");
+  });
 });

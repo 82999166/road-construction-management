@@ -411,13 +411,7 @@ const machineLeaseStatusPeriodInput = z
     reason: z.string().trim().min(2, "请填写暂停或停止原因").max(500),
   })
   .superRefine((value, ctx) => {
-    if (value.status === "paused" && !value.endsOn) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endsOn"],
-        message: "暂停作业必须填写恢复计租日期",
-      });
-    }
+    // 暂停作业允许不填恢复日期：留空表示暂停中，恢复后通过补录接口登记恢复日期。
     if (value.endsOn && value.endsOn < value.startsOn) {
       ctx.addIssue({
         code: "custom",
@@ -439,6 +433,14 @@ const updateMachineStoppedPeriodInput = z.object({
   machineId: z.number().int().positive(),
   projectId: z.number().int().positive(),
   startsOn: businessDateSchema,
+});
+
+/** 暂停作业的恢复计租日期可以事后补录或修改；结算过的月份会被服务端拒绝回写。 */
+const updateMachinePausedPeriodEndInput = z.object({
+  id: z.number().int().positive(),
+  machineId: z.number().int().positive(),
+  projectId: z.number().int().positive(),
+  endsOn: businessDateSchema,
 });
 
 /** 机械成本金额通过数量乘单价服务端计算，客户端不允许直接写入应结金额。 */
@@ -4175,6 +4177,19 @@ export const machineryRouter = router({
             code: "CONFLICT",
             message: "相同的租金暂停/停止区间已经登记，请勿重复提交",
           });
+        if (
+          input.status === "paused" &&
+          existing.some(
+            row =>
+              row.status === "paused" &&
+              (!row.endsOn ||
+                machineLeaseDateText(row.endsOn) >= input.startsOn)
+          )
+        )
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "该机械已有进行中或未补录恢复日期的暂停记录，请先补录原记录的恢复日期",
+          });
         const [activeSettlement] = await tx
           .select({ id: machinePaymentSettlements.id, period: machinePaymentSettlements.period })
           .from(machinePaymentSettlements)
@@ -4309,6 +4324,106 @@ export const machineryRouter = router({
           targetType: "machine_lease_status_period",
           targetId: String(input.id),
           summary: `修改机械停租日期：${oldStartsOn} → ${input.startsOn}`,
+        });
+        return { success: true, unchanged: false };
+      });
+    }),
+
+  /**
+   * 补录或修改暂停作业的恢复计租日期。
+   * 暂停登记时允许不填恢复日期（表示暂停中）；恢复后由负责人在此补录。
+   * 受影响月份已有结算或月结时拒绝回写，与停租日期修改保持同一保护口径。
+   */
+  updatePausedLeaseStatusPeriod: protectedProcedure
+    .input(updateMachinePausedPeriodEndInput)
+    .mutation(async ({ ctx, input }) => {
+      const user = requireAuthenticatedUser(ctx);
+      const roles = await assertMachineryAccess(ctx);
+      await assertDepartmentBusinessAccess(ctx, "MACHINERY", "edit");
+      if (!canManageSettlement(roles))
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "仅机械负责人、项目负责人或财务岗位可以补录恢复计租日期",
+        });
+      const { db } = await getScopedMachine(ctx, input.machineId, input.projectId);
+      return db.transaction(async tx => {
+        const [existing] = await tx
+          .select()
+          .from(machineLeaseStatusPeriods)
+          .where(
+            and(
+              eq(machineLeaseStatusPeriods.id, input.id),
+              eq(machineLeaseStatusPeriods.machineId, input.machineId),
+              eq(machineLeaseStatusPeriods.projectId, input.projectId)
+            )
+          )
+          .for("update");
+        if (!existing || existing.status !== "paused")
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "只能补录暂停作业记录的恢复日期",
+          });
+        const oldStartsOn = machineLeaseDateText(existing.startsOn);
+        const oldEndsOn = existing.endsOn
+          ? machineLeaseDateText(existing.endsOn)
+          : null;
+        if (oldEndsOn === input.endsOn)
+          return { success: true, unchanged: true };
+        if (input.endsOn < oldStartsOn)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `恢复计租日期不得早于暂停开始日期 ${oldStartsOn}`,
+          });
+        // 补录/修改恢复日期会改变从暂停开始月到新旧恢复日的租金天数，
+        // 受影响区间内任何非作废结算或已月结月份都拒绝，避免历史月结被回写。
+        const affectedMonths = [
+          oldStartsOn.slice(0, 7),
+          input.endsOn.slice(0, 7),
+          ...(oldEndsOn ? [oldEndsOn.slice(0, 7)] : []),
+        ].sort();
+        const [settlements, statements] = await Promise.all([
+          tx
+            .select({ period: machinePaymentSettlements.period, status: machinePaymentSettlements.status })
+            .from(machinePaymentSettlements)
+            .where(
+              and(
+                eq(machinePaymentSettlements.machineId, input.machineId),
+                eq(machinePaymentSettlements.projectId, input.projectId),
+                ne(machinePaymentSettlements.status, "void")
+              )
+            ),
+          tx
+            .select({ period: machineMonthlyStatements.period, status: machineMonthlyStatements.status })
+            .from(machineMonthlyStatements)
+            .where(
+              and(
+                eq(machineMonthlyStatements.machineId, input.machineId),
+                eq(machineMonthlyStatements.projectId, input.projectId),
+                eq(machineMonthlyStatements.status, "settled")
+              )
+            ),
+        ]);
+        const settledPeriod = [...settlements, ...statements].find(
+          row =>
+            row.period >= affectedMonths[0] &&
+            row.period <= affectedMonths[affectedMonths.length - 1]
+        );
+        if (settledPeriod)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `${settledPeriod.period} 月已有结算或月结记录，不能改写恢复计租日期`,
+          });
+        await tx
+          .update(machineLeaseStatusPeriods)
+          .set({ endsOn: toBusinessDate(input.endsOn) })
+          .where(eq(machineLeaseStatusPeriods.id, input.id));
+        await tx.insert(auditLogs).values({
+          userId: user.id,
+          module: "machinery",
+          action: "update_pause_machine_lease_end_date",
+          targetType: "machine_lease_status_period",
+          targetId: String(input.id),
+          summary: `补录/修改机械暂停恢复日期：${oldEndsOn ?? "暂停中"} → ${input.endsOn}`,
         });
         return { success: true, unchanged: false };
       });
@@ -4665,18 +4780,33 @@ export const machineryRouter = router({
         .where(eq(machines.projectId, input.projectId))
         .orderBy(desc(machines.updatedAt));
       if (!rows.length) return [];
-      // 设备列表直接展示停租状态并据此收敛暂停作业入口，避免逐台设备重复查询。
+      // 设备列表直接展示停租/暂停状态并据此收敛暂停作业入口，避免逐台设备重复查询。
       const leasePeriods = await db
         .select({
           machineId: machineLeaseStatusPeriods.machineId,
           status: machineLeaseStatusPeriods.status,
+          startsOn: machineLeaseStatusPeriods.startsOn,
+          endsOn: machineLeaseStatusPeriods.endsOn,
         })
         .from(machineLeaseStatusPeriods)
         .where(eq(machineLeaseStatusPeriods.projectId, input.projectId))
         .orderBy(desc(machineLeaseStatusPeriods.id));
+      const todayText = chinaBusinessDate(new Date());
       const stoppedMachineIds = new Set(
         leasePeriods
           .filter(period => period.status === "stopped")
+          .map(period => period.machineId)
+      );
+      // 今日落在暂停区间内（开始日 <= 今天 <= 结束日，结束日留空视为暂停中）的设备展示"暂停作业中"。
+      const pausedMachineIds = new Set(
+        leasePeriods
+          .filter(
+            period =>
+              period.status === "paused" &&
+              !stoppedMachineIds.has(period.machineId) &&
+              machineLeaseDateText(period.startsOn) <= todayText &&
+              (!period.endsOn || machineLeaseDateText(period.endsOn) >= todayText)
+          )
           .map(period => period.machineId)
       );
       return Promise.all(
@@ -4708,6 +4838,7 @@ export const machineryRouter = router({
           return {
             ...machineSafe,
             leaseStopped: stoppedMachineIds.has(machine.id),
+            leasePaused: pausedMachineIds.has(machine.id),
             operatorName: operator?.name ?? null,
             ownerName: owner?.name ?? null,
             driverPhone: driverPhoneEncrypted

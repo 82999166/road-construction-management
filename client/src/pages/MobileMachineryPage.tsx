@@ -1491,7 +1491,7 @@ export default function MobileMachineryPage() {
                     {leaseStatusPeriods.data?.length ? (
                       <div className="mt-2 space-y-1 text-xs text-[#7a4728]">
                         {leaseStatusPeriods.data.map(row => (
-                          <p key={row.id}>{row.status === "paused" ? "暂停" : "停止"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason}</p>
+                          <p key={row.id}>{row.status === "paused" ? "暂停" : "停止"}：{row.startsOn} 至 {row.endsOn || (row.status === "paused" ? "暂停中（未补录恢复日期）" : "永久")} · {row.reason}</p>
                         ))}
                       </div>
                     ) : null}
@@ -1653,6 +1653,15 @@ export default function MobileMachineryPage() {
                                 >
                                   {status.label}
                                 </span>
+                                {machine.leaseStopped ? (
+                                  <span className="rounded-full bg-[#f6e5e1] px-2 py-0.5 text-[0.625rem] text-[#9c3d2e]">
+                                    已停止计租
+                                  </span>
+                                ) : machine.leasePaused ? (
+                                  <span className="rounded-full bg-[#fff0d9] px-2 py-0.5 text-[0.625rem] text-[#9a5a1e]">
+                                    暂停作业中
+                                  </span>
+                                ) : null}
                               </div>
                               <p className="mt-1 text-xs text-[#8f7566]">
                                 {machine.code} ·{" "}

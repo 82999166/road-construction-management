@@ -49,6 +49,10 @@ export default function MachineLeaseStatusDialog({
     id: number;
     startsOn: string;
   } | null>(null);
+  const [editingPausedEnd, setEditingPausedEnd] = useState<{
+    id: number;
+    endsOn: string;
+  } | null>(null);
 
   const machineId = Number(machine?.id ?? 0);
   const periods = trpc.machinery.listLeaseStatusPeriods.useQuery(
@@ -64,6 +68,7 @@ export default function MachineLeaseStatusDialog({
     setReason("");
     setFormError(null);
     setEditingStopped(null);
+    setEditingPausedEnd(null);
     // 每次打开或切换设备时重置表单，避免把上一台设备的日期和原因带入。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, machineId]);
@@ -102,6 +107,20 @@ export default function MachineLeaseStatusDialog({
       })
     : null;
 
+  const updatePausedEnd = trpc.machinery.updatePausedLeaseStatusPeriod
+    ? trpc.machinery.updatePausedLeaseStatusPeriod.useMutation({
+        onSuccess: async () => {
+          toast.success("恢复计租日期已更新");
+          setEditingPausedEnd(null);
+          await refreshAll();
+        },
+        onError: error => {
+          const message = getUserFacingErrorMessage(error, "恢复计租日期更新失败");
+          toast.error(message);
+        },
+      })
+    : null;
+
   const hasStopped = Boolean(
     periods.data?.some(row => row.status === "stopped")
   );
@@ -118,11 +137,8 @@ export default function MachineLeaseStatusDialog({
       return;
     }
     if (mode === "paused") {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) {
-        setFormError("请选择恢复计租日期");
-        return;
-      }
-      if (endsOn < startsOn) {
+      // 恢复计租日期可不填：留空表示暂停中，恢复作业后在记录里补录。
+      if (endsOn && endsOn < startsOn) {
         setFormError("恢复计租日期不得早于开始日期");
         return;
       }
@@ -144,7 +160,7 @@ export default function MachineLeaseStatusDialog({
       projectId,
       status: mode,
       startsOn,
-      endsOn: mode === "paused" ? endsOn : null,
+      endsOn: mode === "paused" ? endsOn || null : null,
       reason: trimmedReason,
     });
   }
@@ -155,7 +171,7 @@ export default function MachineLeaseStatusDialog({
         <DialogHeader>
           <DialogTitle>{machine?.name || "机械"} · 租金暂停 / 停租</DialogTitle>
           <DialogDescription>
-            仅可从今天或未来日期生效，历史月结不回写。暂停结束日当天仍暂停，到期自动恢复计租；停止租金永久生效且不可恢复。
+            仅可从今天或未来日期生效，历史月结不回写。恢复日期可不填（表示暂停中，恢复后在下方记录里补录）；到期自动恢复计租；停止租金永久生效且不可恢复。
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -208,7 +224,7 @@ export default function MachineLeaseStatusDialog({
                 {mode === "paused" ? (
                   <div className="min-w-0 flex-1">
                     <Label htmlFor="lease-ends-on" className="text-xs">
-                      恢复计租日期
+                      恢复计租日期（可选）
                     </Label>
                     <Input
                       id="lease-ends-on"
@@ -218,6 +234,11 @@ export default function MachineLeaseStatusDialog({
                       value={endsOn}
                       onChange={event => setEndsOn(event.target.value)}
                     />
+                    {!endsOn ? (
+                      <p className="mt-1 text-[0.6875rem] leading-4 text-muted-foreground">
+                        留空表示暂停中，恢复作业后可在下方记录里补录日期。
+                      </p>
+                    ) : null}
                   </div>
                 ) : (
                   <div aria-hidden="true" className="min-w-0 flex-1" />
@@ -281,7 +302,7 @@ export default function MachineLeaseStatusDialog({
                   >
                     <p className="font-medium text-foreground">
                       {row.status === "paused" ? "暂停作业" : "停止租金"}：
-                      {row.startsOn} 至 {row.endsOn || "永久"}
+                      {row.startsOn} 至 {row.endsOn || "暂停中（未补录恢复日期）"}
                     </p>
                     <p className="mt-0.5 text-muted-foreground">
                       {row.reason} · {row.creatorName || "系统用户"}
@@ -346,6 +367,75 @@ export default function MachineLeaseStatusDialog({
                           }
                         >
                           修改停租日期
+                        </Button>
+                      )
+                    ) : null}
+                    {row.status === "paused" ? (
+                      editingPausedEnd?.id === row.id ? (
+                        <div className="mt-2 flex flex-wrap items-end gap-2">
+                          <Input
+                            type="date"
+                            aria-label="恢复计租日期"
+                            className="h-9 min-w-0 flex-1"
+                            min={row.startsOn}
+                            value={editingPausedEnd.endsOn}
+                            onChange={event =>
+                              setEditingPausedEnd({
+                                id: row.id,
+                                endsOn: event.target.value,
+                              })
+                            }
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={Boolean(updatePausedEnd?.isPending)}
+                            onClick={() => {
+                              if (!editingPausedEnd.endsOn) return;
+                              if (editingPausedEnd.endsOn < row.startsOn) {
+                                setFormError("恢复计租日期不得早于暂停开始日期");
+                                return;
+                              }
+                              const previousEnd = row.endsOn || "暂停中";
+                              if (
+                                !window.confirm(
+                                  `确认将恢复计租日期从 ${previousEnd} 改为 ${editingPausedEnd.endsOn}？已结算月份不会允许修改。`
+                                )
+                              )
+                                return;
+                              updatePausedEnd?.mutate({
+                                id: row.id,
+                                machineId: machineId,
+                                projectId,
+                                endsOn: editingPausedEnd.endsOn,
+                              });
+                            }}
+                          >
+                            保存
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingPausedEnd(null)}
+                          >
+                            取消
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="mt-2 h-8"
+                          onClick={() =>
+                            setEditingPausedEnd({
+                              id: row.id,
+                              endsOn: row.endsOn ?? today,
+                            })
+                          }
+                        >
+                          {row.endsOn ? "修改恢复日期" : "补录恢复日期"}
                         </Button>
                       )
                     ) : null}

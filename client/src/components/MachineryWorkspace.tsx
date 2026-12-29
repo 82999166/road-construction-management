@@ -497,6 +497,10 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                           <p className="text-xs font-medium text-amber-700">
                             已停止计租
                           </p>
+                        ) : machine.leasePaused ? (
+                          <p className="text-xs font-medium text-amber-600">
+                            暂停作业中
+                          </p>
                         ) : null}
                       </td>
                       <td className="p-2">
@@ -857,7 +861,7 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                       {leaseStatusPeriods.data.map(row => (
                         <div key={row.id} className="flex flex-wrap items-center gap-2">
                           <span>
-                            {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || "永久"} · {row.reason} · {row.creatorName || "系统用户"}
+                            {row.status === "paused" ? "暂停作业" : "停止租金"}：{row.startsOn} 至 {row.endsOn || (row.status === "paused" ? "暂停中（未补录恢复日期）" : "永久")} · {row.reason} · {row.creatorName || "系统用户"}
                           </span>
                         </div>
                       ))}

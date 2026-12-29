@@ -152,6 +152,77 @@ describe("机械与运输 tRPC 路由", () => {
     );
   });
 
+  it("机械台账列表返回今日生效的暂停作业状态，且不把已过期暂停标记为暂停中", async () => {
+    vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MACHINERY_MANAGER"]);
+    const todayText = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const yesterday = new Date(`${todayText}T00:00:00+08:00`).getTime() - 86_400_000;
+    const yesterdayText = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+    }).format(new Date(yesterday));
+    setDbFixture(
+      createSelectDbSequence(
+        [{ id: 7, projectId: 10, name: "挖掘机A", updatedAt: new Date(), status: "working" }],
+        [
+          // 进行中暂停：开始日为今天、未补录恢复日期。
+          { machineId: 7, status: "paused", startsOn: todayText, endsOn: null },
+        ],
+        []
+      ) as never
+    );
+    const paused = await machineryRouter
+      .createCaller(createAuthContext())
+      .listMachines({ projectId: 10 });
+    expect(paused).toHaveLength(1);
+    expect(paused[0].leasePaused).toBe(true);
+    expect(paused[0].leaseStopped).toBe(false);
+
+    setDbFixture(
+      createSelectDbSequence(
+        [{ id: 7, projectId: 10, name: "挖掘机A", updatedAt: new Date(), status: "working" }],
+        [
+          // 已过期暂停：开始与结束都在昨天，今天不应再标记暂停中。
+          { machineId: 7, status: "paused", startsOn: yesterdayText, endsOn: yesterdayText },
+        ],
+        []
+      ) as never
+    );
+    const expired = await machineryRouter
+      .createCaller(createAuthContext())
+      .listMachines({ projectId: 10 });
+    expect(expired[0].leasePaused).toBe(false);
+    expect(expired[0].leaseStopped).toBe(false);
+  });
+
+  it("机械台账列表把停止计租与暂停作业区分展示：stopped 优先于 paused", async () => {
+    vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MACHINERY_MANAGER"]);
+    const todayText = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    setDbFixture(
+      createSelectDbSequence(
+        [{ id: 7, projectId: 10, name: "压路机B", updatedAt: new Date(), status: "working" }],
+        [
+          { machineId: 7, status: "stopped", startsOn: todayText, endsOn: null },
+          { machineId: 7, status: "paused", startsOn: todayText, endsOn: null },
+        ],
+        []
+      ) as never
+    );
+    const machines = await machineryRouter
+      .createCaller(createAuthContext())
+      .listMachines({ projectId: 10 });
+    expect(machines[0].leaseStopped).toBe(true);
+    expect(machines[0].leasePaused).toBe(false);
+  });
+
   it("机械成本汇总仅返回当前项目内未作废的真实成本，并在读取前校验项目范围", async () => {
     vi.mocked(getEffectiveRoleCodes).mockResolvedValue(["MACHINERY_MANAGER"]);
     setDbFixture(

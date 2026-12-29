@@ -53,6 +53,8 @@ export const dieselRouter = router({
         plateNo: z.string().trim().max(32).optional(),
         machineName: z.string().trim().max(160).optional(),
         supplierName: z.string().trim().max(160).optional(),
+        vehicleId: z.number().int().positive().optional(),
+        machineId: z.number().int().positive().optional(),
       }).refine(v => !v.dateFrom || !v.dateTo || v.dateFrom <= v.dateTo, { path: ["dateTo"], message: "结束日期不得早于开始日期" }).optional()
     )
     .query(async ({ ctx, input }) => {
@@ -74,6 +76,7 @@ export const dieselRouter = router({
           selectedProjectId: null,
           summary: null,
           records: [],
+          assets: [],
         };
       const dataScope = await getCurrentDataScope(ctx);
       const allProjects = await db
@@ -112,7 +115,32 @@ export const dieselRouter = router({
           selectedProjectId: null,
           summary: null,
           records: [],
+          assets: [],
         };
+      // 资源清单：供移动端按车辆/机械筛选下拉使用，仅需台账查看权限即可读取。
+      const [vehicleAssetRows, machineAssetRows] = await Promise.all([
+        db
+          .select({ id: transportVehicles.id, label: transportVehicles.plateNo })
+          .from(transportVehicles)
+          .where(eq(transportVehicles.projectId, selectedProjectId)),
+        db
+          .select({ id: machines.id, label: machines.name, code: machines.code })
+          .from(machines)
+          .where(eq(machines.projectId, selectedProjectId)),
+      ]);
+      const assets = [
+        ...vehicleAssetRows.map(item => ({
+          id: item.id,
+          type: "vehicle" as const,
+          label: item.label || `车辆 #${item.id}`,
+        })),
+        ...machineAssetRows.map(item => ({
+          id: item.id,
+          type: "machine" as const,
+          label: item.code ? `${item.label} · ${item.code}` : item.label || `机械 #${item.id}`,
+        })),
+      ];
+      const assetLabelById = new Map(assets.map(asset => [asset.id, asset.label]));
       const plateKeyword = input?.plateNo?.trim().toUpperCase();
       const machineKeyword = input?.machineName?.trim();
       const supplierKeyword = input?.supplierName?.trim();
@@ -126,6 +154,8 @@ export const dieselRouter = router({
         plateKeyword ? and(eq(dieselRefuelRecords.assetType, "vehicle"), inArray(dieselRefuelRecords.vehicleId, vehicleIds.length ? vehicleIds : [-1])) : undefined,
         machineKeyword ? and(eq(dieselRefuelRecords.assetType, "machine"), inArray(dieselRefuelRecords.machineId, machineIds.length ? machineIds : [-1])) : undefined,
         supplierKeyword ? like(dieselRefuelRecords.stationOrSupplierName, `%${supplierKeyword}%`) : undefined,
+        input?.vehicleId ? and(eq(dieselRefuelRecords.assetType, "vehicle"), eq(dieselRefuelRecords.vehicleId, input.vehicleId)) : undefined,
+        input?.machineId ? and(eq(dieselRefuelRecords.assetType, "machine"), eq(dieselRefuelRecords.machineId, input.machineId)) : undefined,
       ].filter(Boolean) as Array<ReturnType<typeof eq>>;
       if (input?.dateFrom) { const r = dieselChinaDateRange(input.dateFrom); predicates.push(gte(dieselRefuelRecords.refueledAt, r.start) as ReturnType<typeof eq>); }
       if (input?.dateTo) { const r = dieselChinaDateRange(input.dateTo); predicates.push(lte(dieselRefuelRecords.refueledAt, new Date(r.end.getTime() - 1)) as ReturnType<typeof eq>); }
@@ -183,12 +213,21 @@ export const dieselRouter = router({
           canEditRefuel: editAccess.allowed,
         },
         summary,
+        assets,
         records: rows.slice(0, 100).map(row => ({
           id: row.id,
           recordNo: row.recordNo,
           machineCostSourceId: row.machineCostSourceId,
           assetType: row.assetType,
           assetId: row.assetType === "vehicle" ? row.vehicleId : row.machineId,
+          assetLabel:
+            (row.assetType === "vehicle"
+              ? row.vehicleId
+                ? assetLabelById.get(row.vehicleId)
+                : undefined
+              : row.machineId
+                ? assetLabelById.get(row.machineId)
+                : undefined) ?? null,
           supplyMethod: row.supplyMethod,
           stationOrSupplierName: row.stationOrSupplierName,
           liters: Number(row.liters),
@@ -204,6 +243,144 @@ export const dieselRouter = router({
           remarks: row.remarks,
           actualUnitPrice: row.actualUnitPrice === null ? null : Number(row.actualUnitPrice),
         })),
+      };
+    }),
+
+  /**
+   * 移动端单条加油记录详情：返回完整业务字段和该资源（车辆/机械）的
+   * 当天、当月、累计三档汇总，供现场核对；作废记录不参与汇总。
+   */
+  mobileRecordDetail: protectedProcedure
+    .input(
+      z.object({
+        projectId: z.number().int().positive(),
+        recordId: z.number().int().positive(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      requireAuthenticatedUser(ctx);
+      const readAccess = await getRoleOperationPermissionDecision(
+        ctx,
+        "DIESEL",
+        "read"
+      );
+      if (!readAccess.hasDetailedPermissions || !readAccess.allowed)
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "当前账号未被授予柴油台账查看权限",
+        });
+      await assertProjectInCurrentScope(ctx, input.projectId);
+      const db = await getDb();
+      if (!db)
+        throw new TRPCError({ code: "NOT_FOUND", message: "柴油记录不存在" });
+      const [record] = await db
+        .select()
+        .from(dieselRefuelRecords)
+        .where(
+          and(
+            eq(dieselRefuelRecords.id, input.recordId),
+            eq(dieselRefuelRecords.projectId, input.projectId)
+          )
+        )
+        .limit(1);
+      if (!record)
+        throw new TRPCError({ code: "NOT_FOUND", message: "柴油记录不存在或不在当前项目范围内" });
+      const assetType = record.assetType;
+      const assetId =
+        assetType === "vehicle" ? record.vehicleId : record.machineId;
+      // 资源名称按类型分别查询，避免在单一 FROM 下引用另一张表的列。
+      const [vehicleAsset] =
+        assetType === "vehicle" && assetId
+          ? await db
+              .select({ id: transportVehicles.id, label: transportVehicles.plateNo })
+              .from(transportVehicles)
+              .where(eq(transportVehicles.id, assetId))
+              .limit(1)
+          : [];
+      const [machineAsset] =
+        assetType === "machine" && assetId
+          ? await db
+              .select({ id: machines.id, label: machines.name, code: machines.code })
+              .from(machines)
+              .where(eq(machines.id, assetId))
+              .limit(1)
+          : [];
+      const assetLabel =
+        assetType === "vehicle"
+          ? vehicleAsset
+            ? vehicleAsset.label || `车辆 #${vehicleAsset.id}`
+            : null
+          : machineAsset
+            ? machineAsset.code
+              ? `${machineAsset.label} · ${machineAsset.code}`
+              : machineAsset.label || `机械 #${machineAsset.id}`
+            : null;
+      const today = chinaBusinessDate(new Date());
+      const monthStart = `${today.slice(0, 7)}-01`;
+      const [year, month] = today.split("-").map(Number);
+      const nextMonthText =
+        month === 12
+          ? `${year + 1}-01`
+          : `${year}-${String(month + 1).padStart(2, "0")}`;
+      const monthEnd = new Date(`${nextMonthText}-01T00:00:00+08:00`);
+      const scope = [
+        eq(dieselRefuelRecords.projectId, input.projectId),
+        eq(dieselRefuelRecords.assetType, assetType),
+        assetType === "vehicle"
+          ? eq(dieselRefuelRecords.vehicleId, assetId ?? -1)
+          : eq(dieselRefuelRecords.machineId, assetId ?? -1),
+        ne(dieselRefuelRecords.status, "void"),
+      ];
+      const allRows = await db
+        .select({
+          refueledAt: dieselRefuelRecords.refueledAt,
+          liters: dieselRefuelRecords.liters,
+          amount: dieselRefuelRecords.amount,
+        })
+        .from(dieselRefuelRecords)
+        .where(and(...scope));
+      const todayRange = dieselChinaDateRange(today);
+      const monthRange = dieselChinaDateRange(monthStart);
+      const within = (value: Date, start: Date, endExclusive: Date) =>
+        value >= start && value < endExclusive;
+      const sumRows = (rows: Array<{ refueledAt: Date; liters: string | number; amount: string | number }>) =>
+        rows.reduce(
+          (acc, row) => ({
+            count: acc.count + 1,
+            liters: acc.liters + Number(row.liters),
+            amount: acc.amount + Number(row.amount),
+          }),
+          { count: 0, liters: 0, amount: 0 }
+        );
+      return {
+        record: {
+          id: record.id,
+          recordNo: record.recordNo,
+          assetType,
+          assetId,
+          assetLabel,
+          supplyMethod: record.supplyMethod,
+          stationOrSupplierName: record.stationOrSupplierName,
+          liters: Number(record.liters),
+          amount: Number(record.amount),
+          appliedUnitPrice: Number(record.appliedUnitPrice),
+          actualUnitPrice: record.actualUnitPrice === null ? null : Number(record.actualUnitPrice),
+          deductFromFreight: record.deductFromFreight,
+          refueledAt: record.refueledAt,
+          status: record.status,
+          meterReading: record.meterReading === null ? null : Number(record.meterReading),
+          receiptNo: record.receiptNo,
+          remarks: record.remarks,
+          evidenceId: record.evidenceId,
+          updatedAt: record.updatedAt,
+        },
+        assetSummary: {
+          today: sumRows(allRows.filter(row => within(row.refueledAt, todayRange.start, todayRange.end))),
+          month: sumRows(
+            allRows.filter(row => within(row.refueledAt, monthRange.start, monthEnd))
+          ),
+          all: sumRows(allRows),
+        },
       };
     }),
 
