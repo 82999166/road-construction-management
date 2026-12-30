@@ -157,11 +157,42 @@ const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(
  * 这里不把任何业务源码强行合并，避免移动端首次进入下载后台工作区代码。
  */
 function manualChunks(id: string) {
-  if (!id.includes("/node_modules/")) return;
-  if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) return "framework-react";
-  if (id.includes("/@tanstack/") || id.includes("/@trpc/") || id.includes("/superjson/")) return "framework-data";
-  if (id.includes("/@radix-ui/") || id.includes("/lucide-react/") || id.includes("/class-variance-authority/") || id.includes("/tailwind-merge/")) return "framework-ui";
-  if (id.includes("/recharts/")) return "framework-charts";
+  const normalizedId = id.replace(/\\/g, "/");
+  if (normalizedId.includes("commonjsHelpers")) return "framework-react";
+  if (!normalizedId.includes("/node_modules/")) return;
+  if (
+    normalizedId.includes("/react/") ||
+    normalizedId.includes("/react-dom/") ||
+    normalizedId.includes("/scheduler/")
+  ) {
+    return "framework-react";
+  }
+  if (
+    normalizedId.includes("/@tanstack/") ||
+    normalizedId.includes("/@trpc/") ||
+    normalizedId.includes("/superjson/")
+  ) {
+    return "framework-data";
+  }
+  if (
+    normalizedId.includes("/@radix-ui/") ||
+    normalizedId.includes("/lucide-react/") ||
+    normalizedId.includes("/class-variance-authority/") ||
+    normalizedId.includes("/tailwind-merge/") ||
+    normalizedId.includes("/clsx/")
+  ) {
+    return "framework-ui";
+  }
+  if (
+    normalizedId.includes("/recharts/") ||
+    normalizedId.includes("/recharts-scale/") ||
+    normalizedId.includes("/victory-vendor/") ||
+    normalizedId.includes("/d3-") ||
+    normalizedId.includes("/react-smooth/") ||
+    normalizedId.includes("/decimal.js-light/")
+  ) {
+    return "framework-charts";
+  }
 }
 
 export default defineConfig({
