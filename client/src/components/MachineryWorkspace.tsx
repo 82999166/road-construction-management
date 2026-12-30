@@ -27,6 +27,7 @@ import MachinePaymentSettlementManager from "@/components/MachinePaymentSettleme
 import MachineLeaseStatusDialog from "@/components/MachineLeaseStatusDialog";
 import MachineryOvertimeLedger from "@/components/MachineryOvertimeLedger";
 import MachineryCostWorkspace from "@/components/MachineryCostWorkspace";
+import { MachineFinanceCharts } from "@/components/MachineFinanceCharts";
 import { escapePrintHtml, openA4LandscapePrintDocument } from "@/lib/a4Print";
 import { formatChinaDate, formatChinaDateTime } from "@/lib/businessTime";
 import {
@@ -930,6 +931,15 @@ export default function MachineryWorkspace(props: MachineryWorkspaceProps) {
                     onChange={event => onPeriodChange(event.target.value)}
                   />
                 </label>
+                {analysis.data ? (
+                  <div className="mt-3">
+                    <MachineFinanceCharts
+                      daily={analysis.data.daily}
+                      monthly={analysis.data.monthly}
+                      period={period}
+                    />
+                  </div>
+                ) : null}
                 {analysis.error ? (
                   <p role="alert">
                     {getUserFacingErrorMessage(

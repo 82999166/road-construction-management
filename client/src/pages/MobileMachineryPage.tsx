@@ -63,6 +63,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import MachineryOvertimeLedger from "@/components/MachineryOvertimeLedger";
 import MachineryCostWorkspace from "@/components/MachineryCostWorkspace";
+import { MachineFinanceCharts } from "@/components/MachineFinanceCharts";
 import MachineLeaseStatusDialog from "@/components/MachineLeaseStatusDialog";
 import MachineCostEditDialog, { type MachineCostEditTarget } from "@/components/MachineCostEditDialog";
 import { BusinessWorkspaceNavigation } from "@/components/BusinessWorkspaceNavigation";
@@ -1937,6 +1938,15 @@ export default function MobileMachineryPage() {
                               <p className="mt-2 text-xs text-[#8f7566]">尚未配置有效租金合同，暂时无法生成累计账单。</p>
                             )}
                           </div>
+                          {machineAnalysis.data ? (
+                            <div className="rounded-xl border bg-white p-3">
+                              <MachineFinanceCharts
+                                daily={machineAnalysis.data.daily}
+                                monthly={machineAnalysis.data.monthly}
+                                period={period}
+                              />
+                            </div>
+                          ) : null}
                           <div className="rounded-xl border bg-white p-3">
                             <p className="font-semibold">加油与日费用</p>
                             <p className="mt-1 text-xs text-[#8f7566]">{period} 日凭证，油料来自柴油领用台账。</p>

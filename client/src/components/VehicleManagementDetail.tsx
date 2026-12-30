@@ -12,6 +12,7 @@ import {
 import { BusinessWorkspaceNavigation } from "./BusinessWorkspaceNavigation";
 import { FinanceRetainedPanel } from "./FinanceWorkspaceNavigation";
 import { VehicleManagementReport } from "./VehicleManagementReport";
+import { VehicleFinanceCharts } from "./VehicleFinanceCharts";
 import {
   VehicleRegistryForm,
   type VehicleNode,
@@ -1060,6 +1061,12 @@ function VehicleFinancialDetail({
               ? "租赁依据不完整，未核定部分不能解释为零成本，请核实历史合同和使用依据。"
               : ""}
           </p>
+          <VehicleFinanceCharts
+            rows={view === "daily" ? a.daily : a.monthly}
+            summary={a.summary}
+            view={view === "daily" ? "daily" : "monthly"}
+            period={period}
+          />
           <VehicleManagementReport
             report={{
               title:
