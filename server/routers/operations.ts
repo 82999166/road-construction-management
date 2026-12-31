@@ -300,9 +300,18 @@ async function saveTransportNfcSingleScanCloseEnabled(
   });
 }
 
+import {
+  getPublishedTencentMapConfiguration,
+  tencentGeocodeAddress,
+} from "../services/tencentMapService";
+
 /** 业务人员维护中文详细地址；服务端仅为围栏计算解析并保存内部坐标，不向页面返回。 */
 async function resolveTransportSiteAddress(address: string) {
   try {
+    const tencentConfig = await getPublishedTencentMapConfiguration();
+    if (tencentConfig?.apiKey) {
+      return await tencentGeocodeAddress(address);
+    }
     const result = await makeRequest<GeocodingResult>(
       "/maps/api/geocode/json",
       { address, language: "zh-CN", region: "cn" }
@@ -10123,8 +10132,15 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         input.address === undefined
           ? (existingSite?.address ?? null)
           : input.address?.trim() || null;
+      const hasExplicitCoordinates =
+        typeof input.latitude === "number" &&
+        Number.isFinite(input.latitude) &&
+        typeof input.longitude === "number" &&
+        Number.isFinite(input.longitude);
       const addressResolution =
-        rawAddress && rawAddress !== existingSite?.address
+        !hasExplicitCoordinates &&
+        rawAddress &&
+        rawAddress !== existingSite?.address
           ? await resolveTransportSiteAddress(rawAddress)
           : null;
       const values = {

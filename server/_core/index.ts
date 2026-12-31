@@ -14,6 +14,7 @@ import { registerFullDatabaseBackupDownloadRoute } from "../fullDatabaseBackupDo
 import { registerVehicleDocumentPreview } from "../services/vehicleManagementLifecycle";
 import { registerPersonnelDocumentPreview } from "../services/personnelDirectory";
 import { registerTakeoffAttachmentPreview } from "../services/measurementTakeoff";
+import { registerTencentMapProxyRoutes } from "../tencentMapProxyRoute";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -69,6 +70,8 @@ async function startServer() {
   registerTakeoffAttachmentPreview(app);
   registerVehicleDocumentPreview(app);
   registerSiteOperationsVideo(app);
+  app.use("/_TMapService", createMemoryRateLimiter({ windowMs: 60 * 1000, max: 600, message: "地图服务请求过于频繁，请稍后再试" }));
+  registerTencentMapProxyRoutes(app);
   /**
    * 供本机 systemd 与正式发布脚本使用的无鉴权存活探针。
    * 必须在 SPA 静态回退之前注册，避免任意路径返回 index.html 被误判为健康。

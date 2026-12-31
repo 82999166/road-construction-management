@@ -29,6 +29,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TransportRouteSafetySettings } from "@/components/TransportRouteSafetySettings";
+import {
+  TransportSiteAddressPicker,
+  type PickedSiteCoordinates,
+} from "@/components/TransportSiteAddressPicker";
 import { trpc } from "@/lib/trpc";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
 import {
@@ -49,6 +53,7 @@ type SiteDraft = {
   siteType: "load" | "unload";
   name: string;
   address: string;
+  coordinates: PickedSiteCoordinates | null;
   status: "active" | "disabled";
   minimumTransitMinutes: string;
   minimumTransitEnabled: boolean;
@@ -169,6 +174,7 @@ export function TransportRouteConfigurationEditor({
       siteType,
       name: "",
       address: "",
+      coordinates: null,
       status: "active",
       minimumTransitMinutes: "10",
       minimumTransitEnabled: true,
@@ -183,6 +189,7 @@ export function TransportRouteConfigurationEditor({
       siteType: site.siteType,
       name: site.name,
       address: site.address ?? "",
+      coordinates: null,
       status: site.status,
       minimumTransitMinutes: String(site.minimumTransitMinutes),
       minimumTransitEnabled: site.minimumTransitEnabled,
@@ -244,6 +251,8 @@ export function TransportRouteConfigurationEditor({
       siteType: siteDraft.siteType,
       name: siteDraft.name.trim(),
       address: siteDraft.address.trim(),
+      latitude: siteDraft.coordinates?.latitude,
+      longitude: siteDraft.coordinates?.longitude,
       administratorUserId: siteDraft.administratorUserId,
       minimumTransitMinutes,
       minimumTransitEnabled: siteDraft.minimumTransitEnabled,
@@ -564,25 +573,23 @@ export function TransportRouteConfigurationEditor({
                   </Select>
                 </div>
               </div>
-              <div>
-                <Label>中文详细地址</Label>
-                <Input
-                  className="mt-1"
-                  value={siteDraft.address}
-                  placeholder="如：江西省南丰县 XX 镇南丰高速 K4 标陶沙01取土场"
-                  onChange={event =>
-                    setSiteDraft(current =>
-                      current
-                        ? { ...current, address: event.target.value }
-                        : current
-                    )
-                  }
-                />
-              </div>
-              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
-                请尽量填写“省市区县 + 道路/桩号 +
-                场地名称”。系统会后台校验该地址能否用于围栏；如无法定位，请补充更完整的中文地点描述。
-              </p>
+              {/* 中文详细地址：支持地图选点、自动获取定位和直接输入地址 */}
+              <TransportSiteAddressPicker
+                siteType={siteDraft.siteType}
+                address={siteDraft.address}
+                coordinates={siteDraft.coordinates}
+                disabled={!active || !canManage}
+                placeholder={
+                  siteDraft.siteType === "load"
+                    ? "点击“地图选点”选择或直接输入，如：江西省南丰县 XX 镇南丰高速 K4 标陶沙01取土场"
+                    : "点击“地图选点”选择或直接输入，如：江西省丰城市 XX 镇四号弃土点"
+                }
+                onChange={({ address, coordinates }) =>
+                  setSiteDraft(current =>
+                    current ? { ...current, address, coordinates } : current
+                  )
+                }
+              />
               {siteDraft.siteType === "unload" ? (
                 <section className="rounded-xl border border-[#b9d9d2] bg-[#f0faf7] p-3">
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-[#245e56]">

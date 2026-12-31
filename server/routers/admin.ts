@@ -157,6 +157,12 @@ import {
   testInvoiceVerificationConnection,
 } from "../services/invoiceVerification";
 import {
+  TENCENT_MAP_SETTING_KEYS,
+  getPublishedTencentMapConfiguration,
+  getTencentMapConfigurationView,
+  testTencentMapConnection,
+} from "../services/tencentMapService";
+import {
   chinaBusinessDate,
   chinaBusinessMonth,
 } from "../services/chinaBusinessTime";
@@ -852,6 +858,14 @@ const invoiceVerificationConfigurationInput = z.object({
   tencentSecretId: z.string().trim().max(256).default(""),
   tencentSecretKey: z.string().max(2048).default(""),
   tencentRegion: z.string().trim().max(32).default(""),
+});
+
+/** 腾讯位置服务配置：Key 与可选签名密钥 SK 仅加密托管；留空表示保留既有密文，clearSecretKey 可清空 SK。 */
+const tencentMapConfigurationInput = z.object({
+  enabled: z.boolean().default(true),
+  apiKey: z.string().trim().max(256).default(""),
+  secretKey: z.string().max(512).default(""),
+  clearSecretKey: z.boolean().default(false),
 });
 
 const localManagerDeleteInput = z.object({
@@ -7933,6 +7947,189 @@ export const adminRouter = router({
         return { success: true, message: result.message };
       }
     ),
+    /** 腾讯位置服务地图选点与地理编码配置视图：仅返回掩码预览，不返回明文或密文。 */
+    getMapServiceConfiguration: protectedProcedure.query(async ({ ctx }) => {
+      await assertSuperAdmin(ctx);
+      return getTencentMapConfigurationView();
+    }),
+    /** 保存腾讯位置服务 Key 与可选签名密钥 SK。 */
+    saveMapServiceConfiguration: protectedProcedure
+      .input(tencentMapConfigurationInput)
+      .mutation(async ({ ctx, input }) => {
+        const admin = await assertSuperAdmin(ctx);
+        const db = await getDb();
+        if (!db) throw new Error("数据库连接暂不可用");
+        const existingRows = await db
+          .select()
+          .from(systemSettings)
+          .where(
+            inArray(systemSettings.settingKey, [
+              TENCENT_MAP_SETTING_KEYS.enabled,
+              TENCENT_MAP_SETTING_KEYS.apiKey,
+              TENCENT_MAP_SETTING_KEYS.secretKey,
+            ])
+          );
+        const existingByKey = new Map(
+          existingRows.map(item => [item.settingKey, item])
+        );
+        const existingApiKey = existingByKey.get(TENCENT_MAP_SETTING_KEYS.apiKey);
+        if (!input.apiKey.trim() && !existingApiKey?.secretEncrypted) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "首次配置必须填写腾讯位置服务 Key",
+          });
+        }
+        const definitions: Array<{
+          settingKey: string;
+          displayName: string;
+          value: string;
+          isSensitive: boolean;
+          clear?: boolean;
+          remarks: string;
+        }> = [
+          {
+            settingKey: TENCENT_MAP_SETTING_KEYS.enabled,
+            displayName: "启用腾讯地图选点与地址解析",
+            value: input.enabled ? "true" : "false",
+            isSensitive: false,
+            remarks: "开启后，装卸土点地图选点与中文地址解析通过服务端安全代理调用腾讯位置服务。",
+          },
+          {
+            settingKey: TENCENT_MAP_SETTING_KEYS.apiKey,
+            displayName: "腾讯位置服务 Key",
+            value: input.apiKey.trim(),
+            isSensitive: true,
+            remarks: "腾讯位置服务应用 Key；仅服务端 AES-GCM 加密托管，前端通过 /_TMapService 代理无密钥访问。",
+          },
+          {
+            settingKey: TENCENT_MAP_SETTING_KEYS.secretKey,
+            displayName: "腾讯位置服务签名校验 SecretKey（SK）",
+            value: input.secretKey.trim(),
+            isSensitive: true,
+            clear: input.clearSecretKey,
+            remarks: "可选；若在腾讯位置服务控制台开启签名校验（SK），填入对应 SecretKey。",
+          },
+        ];
+        await db.transaction(async tx => {
+          for (const definition of definitions) {
+            const existing = existingByKey.get(definition.settingKey);
+            if (
+              definition.settingKey === TENCENT_MAP_SETTING_KEYS.secretKey &&
+              !definition.clear &&
+              !definition.value &&
+              !existing?.secretEncrypted
+            ) {
+              continue;
+            }
+            const preserveExistingSecret =
+              definition.isSensitive &&
+              !definition.clear &&
+              !definition.value;
+            const secretEncrypted = definition.isSensitive
+              ? definition.clear
+                ? null
+                : preserveExistingSecret
+                  ? (existing?.secretEncrypted ?? null)
+                  : encryptSecret(definition.value)
+              : null;
+            const valuePreview = definition.isSensitive
+              ? definition.clear
+                ? null
+                : preserveExistingSecret
+                  ? (existing?.valuePreview ?? null)
+                  : maskSecret(definition.value)
+              : definition.value.slice(0, 256);
+            if (existing) {
+              const nextVersion = existing.version + 1;
+              const writeResult = await tx
+                .update(systemSettings)
+                .set({
+                  category: "地图服务",
+                  displayName: definition.displayName,
+                  valueJson: definition.isSensitive ? null : definition.value,
+                  secretEncrypted,
+                  valuePreview,
+                  isSensitive: definition.isSensitive,
+                  status: "published",
+                  version: nextVersion,
+                  publishedAt: new Date(),
+                  remarks: definition.remarks,
+                  updatedBy: admin.id,
+                })
+                .where(
+                  and(
+                    eq(systemSettings.id, existing.id),
+                    eq(systemSettings.version, existing.version)
+                  )
+                );
+              assertVersionedSettingWrite(writeResult);
+              await tx.insert(configPublishLogs).values({
+                settingId: existing.id,
+                operation: "publish",
+                version: nextVersion,
+                operatorId: admin.id,
+                snapshotJson: JSON.stringify({
+                  category: existing.category,
+                  settingKey: existing.settingKey,
+                  displayName: existing.displayName,
+                  valuePreview: existing.valuePreview,
+                  isSensitive: existing.isSensitive,
+                }),
+              });
+            } else if (!definition.clear) {
+              await tx.insert(systemSettings).values({
+                category: "地图服务",
+                settingKey: definition.settingKey,
+                displayName: definition.displayName,
+                valueJson: definition.isSensitive ? null : definition.value,
+                secretEncrypted,
+                valuePreview,
+                isSensitive: definition.isSensitive,
+                status: "published",
+                publishedAt: new Date(),
+                remarks: definition.remarks,
+                updatedBy: admin.id,
+              });
+            }
+          }
+          await tx.insert(auditLogs).values({
+            userId: admin.id,
+            module: "settings",
+            action: "save_map_service_configuration",
+            targetType: "map_service",
+            targetId: "tencent_lbs",
+            summary: `腾讯位置服务配置已保存：${input.enabled ? "已启用地图选点与地址解析" : "已停用"}`,
+          });
+        });
+        return {
+          success: true,
+          message: "腾讯位置服务配置已加密保存，装卸土点地图选点与地址解析已更新。",
+        };
+      }),
+    /** 测试已保存的腾讯位置服务 Key 与签名是否联通。 */
+    testMapServiceConfiguration: protectedProcedure.mutation(async ({ ctx }) => {
+      const admin = await assertSuperAdmin(ctx);
+      const configuration = await getPublishedTencentMapConfiguration();
+      if (!configuration?.apiKey) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "请先保存并启用腾讯位置服务 Key",
+        });
+      }
+      const result = await testTencentMapConnection(configuration);
+      const db = await getDb();
+      if (db) {
+        await db.insert(auditLogs).values({
+          userId: admin.id,
+          module: "settings",
+          action: "test_map_service_configuration",
+          targetType: "map_service",
+          targetId: "tencent_lbs",
+          summary: "腾讯位置服务连接校验通过",
+        });
+      }
+      return { success: true, message: result.message };
+    }),
     /** 统一控制所有“上级主管审核”业务节点；不替代会计审核、付款、收入确认和终态锁定。 */
     setSupervisorReviewAutoApprove: protectedProcedure
       .input(z.object({ enabled: z.boolean() }))

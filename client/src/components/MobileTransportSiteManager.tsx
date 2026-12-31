@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TransportSiteAddressPicker, type PickedSiteCoordinates } from "@/components/TransportSiteAddressPicker";
 import { trpc } from "@/lib/trpc";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
 import { LocateFixed, MapPin, Pencil, Plus, Route, ShieldCheck } from "lucide-react";
@@ -15,6 +16,7 @@ type SiteDraft = {
   siteType: "load" | "unload";
   name: string;
   address: string;
+  coordinates: PickedSiteCoordinates | null;
   administratorUserId: string;
   minimumTransitMinutes: string;
   minimumTransitEnabled: boolean;
@@ -44,11 +46,11 @@ export function MobileTransportSiteManager({ projectId, canManage, onConfigureRo
 
   const openNew = () => {
     setLocationStatus("");
-    setDraft({ id: null, siteType: "load", name: "", address: "", administratorUserId: "", minimumTransitMinutes: "10", minimumTransitEnabled: true, unloadGeofenceMeters: "300", unloadGeofenceEnabled: true, status: "active" });
+    setDraft({ id: null, siteType: "load", name: "", address: "", coordinates: null, administratorUserId: "", minimumTransitMinutes: "10", minimumTransitEnabled: true, unloadGeofenceMeters: "300", unloadGeofenceEnabled: true, status: "active" });
   };
   const openEdit = (site: NonNullable<typeof sites.data>[number]) => {
     setLocationStatus("");
-    setDraft({ id: site.id, siteType: site.siteType, name: site.name, address: site.address ?? "", administratorUserId: site.administratorUserId ? String(site.administratorUserId) : "", minimumTransitMinutes: String(site.minimumTransitMinutes), minimumTransitEnabled: site.minimumTransitEnabled, unloadGeofenceMeters: String(site.unloadGeofenceMeters), unloadGeofenceEnabled: site.unloadGeofenceEnabled, status: site.status });
+    setDraft({ id: site.id, siteType: site.siteType, name: site.name, address: site.address ?? "", coordinates: null, administratorUserId: site.administratorUserId ? String(site.administratorUserId) : "", minimumTransitMinutes: String(site.minimumTransitMinutes), minimumTransitEnabled: site.minimumTransitEnabled, unloadGeofenceMeters: String(site.unloadGeofenceMeters), unloadGeofenceEnabled: site.unloadGeofenceEnabled, status: site.status });
   };
   const persist = () => {
     if (!draft) return;
@@ -58,19 +60,20 @@ export function MobileTransportSiteManager({ projectId, canManage, onConfigureRo
     const unloadGeofenceMeters = Number(draft.unloadGeofenceMeters);
     if (draft.siteType === "unload" && (!Number.isInteger(minimumTransitMinutes) || minimumTransitMinutes < 1)) return toast.error("最短运输时间至少为 1 分钟");
     if (draft.siteType === "unload" && (!Number.isInteger(unloadGeofenceMeters) || unloadGeofenceMeters < 30)) return toast.error("卸土定位容差至少为 30 米");
-    saveSite.mutate({ id: draft.id ?? undefined, projectId, siteType: draft.siteType, name: draft.name.trim(), address: draft.address.trim(), administratorUserId: draft.administratorUserId ? Number(draft.administratorUserId) : null, minimumTransitMinutes, minimumTransitEnabled: draft.minimumTransitEnabled, unloadGeofenceMeters, unloadGeofenceEnabled: draft.unloadGeofenceEnabled, status: draft.status });
+    saveSite.mutate({ id: draft.id ?? undefined, projectId, siteType: draft.siteType, name: draft.name.trim(), address: draft.address.trim(), latitude: draft.coordinates?.latitude, longitude: draft.coordinates?.longitude, administratorUserId: draft.administratorUserId ? Number(draft.administratorUserId) : null, minimumTransitMinutes, minimumTransitEnabled: draft.minimumTransitEnabled, unloadGeofenceMeters, unloadGeofenceEnabled: draft.unloadGeofenceEnabled, status: draft.status });
   };
   const autoFillCurrentAddress = () => {
     if (!("geolocation" in navigator)) return setLocationStatus("当前浏览器不支持定位，请手工填写中文详细地址");
     setLocationStatus("正在获取当前位置…");
     navigator.geolocation.getCurrentPosition(async position => {
+      const coords: PickedSiteCoordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude };
       try {
         setLocationStatus("正在转换为中文详细地址…");
-        const result = await reverseGeocode.mutateAsync({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-        setDraft(current => current ? { ...current, address: result.address } : current);
+        const result = await reverseGeocode.mutateAsync(coords);
+        setDraft(current => current ? { ...current, address: result.address, coordinates: coords } : current);
         setLocationStatus("已自动获取中文详细地址；请继续确认或补充道路、桩号和场地名称");
       } catch {
-        // 失败信息已由 mutation 的 onError 写入，保留手工填写入口。
+        setDraft(current => current ? { ...current, coordinates: coords } : current);
       }
     }, error => {
       const reason = error.code === error.PERMISSION_DENIED
@@ -116,11 +119,18 @@ export function MobileTransportSiteManager({ projectId, canManage, onConfigureRo
             <Input className="mt-1" value={draft.name} placeholder={siteNamePlaceholder} onChange={event => setDraft(current => current ? { ...current, name: event.target.value } : current)} />
             <p className="mt-1 text-xs text-[#5a766f]">名称用于路线、运单和台账显示；自动获取定位不会修改此名称。</p>
           </div>
-          <div>
-            <div className="flex items-center justify-between gap-2"><Label>中文详细地址 <span className="text-[#b4532b]">*</span></Label><Button type="button" size="sm" variant="outline" className="h-8 border-[#3d776f] text-[#235d55]" disabled={reverseGeocode.isPending} onClick={autoFillCurrentAddress}><LocateFixed className="mr-1 h-3.5 w-3.5" />{reverseGeocode.isPending ? "正在获取…" : "自动获取定位"}</Button></div>
-            <Input className="mt-1" value={draft.address} placeholder="省市区县 + 道路/桩号 + 场地名称" onChange={event => setDraft(current => current ? { ...current, address: event.target.value } : current)} />
-            {locationStatus ? <p className="mt-1 text-xs leading-5 text-[#5a766f]">{locationStatus}</p> : <p className="mt-1 text-xs leading-5 text-[#5a766f]">点击“自动获取定位”后会回填中文详细地址；可继续手工补充道路、桩号或场地名称。</p>}
-          </div>
+          {/* 中文详细地址：支持地图选点、自动获取定位和直接输入地址 */}
+          <TransportSiteAddressPicker
+            siteType={draft.siteType}
+            address={draft.address}
+            coordinates={draft.coordinates}
+            required
+            placeholder="点击“地图选点”选择，或输入省市区县 + 道路/桩号 + 场地名称"
+            onChange={({ address, coordinates }) =>
+              setDraft(current => (current ? { ...current, address, coordinates } : current))
+            }
+          />
+          {locationStatus ? <p className="-mt-2 text-xs leading-5 text-[#5a766f]">{locationStatus}</p> : null}
           <div><Label>现场管理员用户 ID（可选）</Label><Input className="mt-1" inputMode="numeric" value={draft.administratorUserId} placeholder="例如：18" onChange={event => setDraft(current => current ? { ...current, administratorUserId: event.target.value } : current)} /></div>
           {draft.siteType === "unload" ? <section className="rounded-xl border border-[#b9d9d2] bg-[#f0faf7] p-3"><p className="flex items-center gap-1.5 text-sm font-semibold text-[#245e56]"><ShieldCheck className="h-4 w-4" />本卸土点统一安全阈值</p><p className="mt-1 text-xs leading-5 text-[#5a766f]">修改后，所有驶向本卸土点的路线立即使用同一规则；不影响历史运单。</p><div className="mt-3 grid gap-3"><label className="text-xs font-medium text-slate-700"><span className="flex items-center gap-2"><input type="checkbox" checked={draft.minimumTransitEnabled} onChange={event => setDraft(current => current ? { ...current, minimumTransitEnabled: event.target.checked } : current)} />最短运输时间：{draft.minimumTransitEnabled ? "硬拦截" : "仅提示"}</span><Input className="mt-2" type="number" min="1" value={draft.minimumTransitMinutes} onChange={event => setDraft(current => current ? { ...current, minimumTransitMinutes: event.target.value } : current)} /></label><label className="text-xs font-medium text-slate-700"><span className="flex items-center gap-2"><input type="checkbox" checked={draft.unloadGeofenceEnabled} onChange={event => setDraft(current => current ? { ...current, unloadGeofenceEnabled: event.target.checked } : current)} />卸土定位范围：{draft.unloadGeofenceEnabled ? "硬拦截" : "仅提示"}</span><Input className="mt-2" type="number" min="30" value={draft.unloadGeofenceMeters} onChange={event => setDraft(current => current ? { ...current, unloadGeofenceMeters: event.target.value } : current)} /></label></div></section> : null}
         </div> : null}

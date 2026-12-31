@@ -220,6 +220,11 @@ const EvidenceWorkspace = lazy(() =>
 const NotificationChannelSettings = lazy(
   () => import("@/components/NotificationChannelSettings")
 );
+const MapServiceSettingsCard = lazy(() =>
+  import("@/components/MapServiceSettingsCard").then(module => ({
+    default: module.MapServiceSettingsCard,
+  }))
+);
 const ContractManagementPanel = lazy(
   () => import("@/components/ContractManagementPanel")
 );
@@ -12423,6 +12428,17 @@ export default function AdminPage({
                 </form>
               </CardContent>
             </Card>
+            {settingsCategory === "integrations" ? (
+              <Suspense
+                fallback={
+                  <div className="rounded-xl border bg-white p-4 text-xs text-slate-500">
+                    正在加载地图服务配置…
+                  </div>
+                }
+              >
+                <MapServiceSettingsCard visible />
+              </Suspense>
+            ) : null}
             <Card
               className={
                 settingsCategory === "integrations"
