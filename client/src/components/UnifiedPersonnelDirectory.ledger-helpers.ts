@@ -1,3 +1,4 @@
+import { formatChinaDateTime } from "@/lib/businessTime";
 import { dateInput, salaryPayerTypeOf, type SalaryPayerProjection } from "./UnifiedPersonnelDirectory.helpers";
 
 export function referenceLabel(kind: string, id: number | null | undefined, name?: string | null) {
@@ -5,9 +6,8 @@ export function referenceLabel(kind: string, id: number | null | undefined, name
 }
 export function beijingTimestamp(value: Date | string | null | undefined) {
   if (!value) return "时间未登记";
-  const date = value instanceof Date ? value : new Date(value);
-  if (!Number.isFinite(date.getTime())) return "时间不可用";
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date) + "（北京时间）";
+  const formatted = formatChinaDateTime(value, "");
+  return formatted ? `${formatted}（北京时间）` : "时间不可用";
 }
 export function monthRange(period: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return null;

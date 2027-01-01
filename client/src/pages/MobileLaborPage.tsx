@@ -38,6 +38,7 @@ import {
   formatChinaDate,
   formatChinaDateTime,
   formatChinaTime,
+  toChinaDateInput,
   toDeviceDateInput,
 } from "@/lib/businessTime";
 import { trpc } from "@/lib/trpc";
@@ -120,11 +121,7 @@ function formatDate(value: Date | string | null | undefined) {
 /** 将日期型返回值稳定转换为业务自然键，避免普通管理人员误将已有考勤提交为更新。 */
 function getBusinessDateText(value: Date | string | null | undefined) {
   if (!value) return "";
-  if (typeof value === "string") return value.slice(0, 10);
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return toChinaDateInput(value);
 }
 
 /** 设备原始信息只在浏览器本地组合，提交前转换为不可逆 SHA-256 指纹。 */
@@ -827,10 +824,10 @@ export default function MobileLaborPage() {
           identityVerificationNote: worker.identityVerificationNote ?? "",
           attendanceStatus: worker.attendanceStatus,
           entryDate: worker.entryDate
-            ? new Date(worker.entryDate).toISOString().slice(0, 10)
+            ? toChinaDateInput(worker.entryDate)
             : "",
           exitDate: worker.exitDate
-            ? new Date(worker.exitDate).toISOString().slice(0, 10)
+            ? toChinaDateInput(worker.exitDate)
             : "",
         }
       : { ...emptyWorkerDraft, entryDate: getTodayText() };

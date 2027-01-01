@@ -65,7 +65,7 @@ describe("施工日志共享表单与A4打印", () => {
     );
     expect(html).toContain(constructionReportSheetHtml(item, "示范道路工程"));
     expect(html).toContain('<h1 class="daily-report-title">施工日志</h1>');
-    expect(html).toContain("日期：2026-11-04");
+    expect(html).toContain("日期：2026年11月04日");
     expect(html).toContain("日报编号：781");
     expect(html).toContain(
       '<th scope="row">工程名称</th><td colspan="3">示范道路工程</td>'
@@ -82,9 +82,9 @@ describe("施工日志共享表单与A4打印", () => {
       "同意；积水问题继续跟进。",
       "记录员甲",
       "审核员乙",
-      "2026/11/5 10:03:04",
-      "2026/11/4 09:02:03",
-      "2026/11/5 11:04:05",
+      "2026年11月05日 10:03:04",
+      "2026年11月04日 09:02:03",
+      "2026年11月05日 11:04:05",
       "施工进度情况",
       "施工计划",
       "历史安全记录",
@@ -135,7 +135,7 @@ describe("施工日志共享表单与A4打印", () => {
       "输出范围：第2批（251—500）",
       "第251份 / 共501份",
       "第252份 / 共501份",
-      "生成时间：2026/11/13 21:14:15",
+      "生成时间：2026年11月13日 21:14:15",
     ])
       expect(html).toContain(text);
     expect(html).toContain(

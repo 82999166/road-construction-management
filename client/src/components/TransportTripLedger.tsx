@@ -410,13 +410,13 @@ export default function TransportTripLedger({
     const rows = printableTrips
       .map(
         (item, index) =>
-          `<tr><td class="center">${index + 1}</td><td>${escapePrintHtml(dateTime(item.startAt))}</td><td>${escapePrintHtml(item.vehiclePlateNo)}</td><td>${escapePrintHtml(item.tripNo)}</td><td>${escapePrintHtml(`${item.loadLocation?.name || "未设置"} → ${item.unloadLocation?.name || "未设置"}`)}</td><td class="right">${escapePrintHtml(decimal(item.volumeCubicMeters))}</td><td class="right">${escapePrintHtml(decimal(item.actualDistanceKm))} km</td><td class="right">¥${escapePrintHtml(money(item.calculatedUnitPrice))}</td><td class="right">¥${escapePrintHtml(money(item.calculatedAmount))}</td><td class="right">¥${escapePrintHtml(money(item.fuelDeductionAmount))}</td><td class="right">¥${escapePrintHtml(money(transportNetAmount(item)))}</td><td class="center">${escapePrintHtml(getBusinessStatusLabel(item.status))}</td></tr>`
+          `<tr><td class="center">${index + 1}</td><td>${escapePrintHtml(dateTime(item.startAt))}</td><td>${escapePrintHtml(item.vehiclePlateNo)}</td><td>${escapePrintHtml(item.tripNo)}</td><td>${escapePrintHtml(`${item.loadLocation?.name || "未设置"} → ${item.unloadLocation?.name || "未设置"}`)}</td><td class="right">${escapePrintHtml(decimal(item.volumeCubicMeters))}</td><td class="right">${escapePrintHtml(decimal(item.actualDistanceKm))} 公里</td><td class="right">¥${escapePrintHtml(money(item.calculatedUnitPrice))}</td><td class="right">¥${escapePrintHtml(money(item.calculatedAmount))}</td><td class="right">¥${escapePrintHtml(money(item.fuelDeductionAmount))}</td><td class="right">¥${escapePrintHtml(money(transportNetAmount(item)))}</td><td class="center">${escapePrintHtml(getBusinessStatusLabel(item.status))}</td></tr>`
       )
       .join("");
     try {
       openA4LandscapePrintDocument({
         title: "运输运费明细表",
-        bodyHtml: `<h1>运输运费明细表</h1><p class="sub">项目：${escapePrintHtml(projectName)}　|　期间：${escapePrintHtml(periodDescription)}　|　车牌：${escapePrintHtml(selectedVehicleLabel)}</p><p class="sub">路线：${escapePrintHtml(selectedRouteLabel)}　|　状态：${escapePrintHtml(selectedStatusLabel)}　|　生成时间：${escapePrintHtml(formatChinaDateTime(new Date()))}</p><hr class="rule"><table>${printColumnGroup(TRANSPORT_FREIGHT_PRINT_COLUMN_WIDTHS)}<thead><tr><th>序号</th><th>业务时间</th><th>车牌</th><th>运单号</th><th>运输路线</th><th>方量</th><th>里程</th><th>运价</th><th>应付运费</th><th>柴油扣款</th><th>净额</th><th>状态</th></tr></thead><tbody>${rows}<tr class="summary"><td colspan="5">合计：运单趟数 ${printableTrips.length} 趟，去重车辆数 ${printOverview.vehicleIds.size} 辆</td><td class="right">${escapePrintHtml(decimal(printOverview.volume))}</td><td>—</td><td>—</td><td class="right">¥${escapePrintHtml(money(printOverview.gross))}</td><td class="right">¥${escapePrintHtml(money(printOverview.fuel))}</td><td class="right">¥${escapePrintHtml(money(printOverview.net))}</td><td>—</td></tr></tbody></table><div class="footer"><span>制表人：________________</span><span>审核人：________________</span></div>`,
+        bodyHtml: `<h1>运输运费明细表</h1><p class="sub">项目：${escapePrintHtml(projectName)}　|　期间：${escapePrintHtml(periodDescription)}　|　车牌：${escapePrintHtml(selectedVehicleLabel)}</p><p class="sub">路线：${escapePrintHtml(selectedRouteLabel)}　|　状态：${escapePrintHtml(selectedStatusLabel)}　|　生成时间：${escapePrintHtml(formatChinaDateTime(new Date()))}</p><hr class="rule"><table>${printColumnGroup(TRANSPORT_FREIGHT_PRINT_COLUMN_WIDTHS)}<thead><tr><th>序号</th><th>业务时间</th><th>车牌</th><th>运单号</th><th>运输路线</th><th>方量（方）</th><th>里程（公里）</th><th>运价</th><th>应付运费</th><th>柴油扣款</th><th>净额</th><th>状态</th></tr></thead><tbody>${rows}<tr class="summary"><td colspan="5">合计：运单趟数 ${printableTrips.length} 趟，去重车辆数 ${printOverview.vehicleIds.size} 辆</td><td class="right">${escapePrintHtml(decimal(printOverview.volume))}</td><td>—</td><td>—</td><td class="right">¥${escapePrintHtml(money(printOverview.gross))}</td><td class="right">¥${escapePrintHtml(money(printOverview.fuel))}</td><td class="right">¥${escapePrintHtml(money(printOverview.net))}</td><td>—</td></tr></tbody></table><div class="footer"><span>制表人：________________</span><span>审核人：________________</span></div>`,
       });
     } catch (error) {
       alert(getUserFacingErrorMessage(error, "无法打开运输打印页，请稍后重试"));
@@ -443,7 +443,7 @@ export default function TransportTripLedger({
     try {
       openA4LandscapePrintDocument({
         title: "运输台帐汇总表",
-        bodyHtml: `<h1>运输台帐汇总表</h1><p class="sub">项目：${escapePrintHtml(projectName)}　|　期间：${escapePrintHtml(periodDescription)}　|　车辆：${escapePrintHtml(selectedVehicleLabel)}</p><p class="sub">路线：${escapePrintHtml(selectedRouteLabel)}　|　状态：${escapePrintHtml(selectedStatusLabel)}　|　按北京时间日期、车辆、线路归并　|　生成时间：${escapePrintHtml(formatChinaDateTime(new Date()))}</p><hr class="rule"><table><thead><tr><th>序号</th><th>运输日期</th><th>车辆</th><th>运输线路</th><th>趟次</th><th>方量(m³)</th><th>总运费</th><th>柴油扣款</th><th>净结算</th></tr></thead><tbody>${rows}<tr class="summary"><td colspan="4">合计：汇总 ${summaryRows.length} 组，运单 ${totals.tripCount} 趟</td><td class="right">${totals.tripCount}</td><td class="right">${escapePrintHtml(decimal(totals.volume))}</td><td class="right">¥${escapePrintHtml(money(totals.gross))}</td><td class="right">¥${escapePrintHtml(money(totals.fuel))}</td><td class="right">¥${escapePrintHtml(money(totals.net))}</td></tr></tbody></table><div class="footer"><span>制表人：________________</span><span>审核人：________________</span></div>`,
+        bodyHtml: `<h1>运输台帐汇总表</h1><p class="sub">项目：${escapePrintHtml(projectName)}　|　期间：${escapePrintHtml(periodDescription)}　|　车辆：${escapePrintHtml(selectedVehicleLabel)}</p><p class="sub">路线：${escapePrintHtml(selectedRouteLabel)}　|　状态：${escapePrintHtml(selectedStatusLabel)}　|　按北京时间日期、车辆、线路归并　|　生成时间：${escapePrintHtml(formatChinaDateTime(new Date()))}</p><hr class="rule"><table><thead><tr><th>序号</th><th>运输日期</th><th>车辆</th><th>运输线路</th><th>趟次</th><th>方量（方）</th><th>总运费</th><th>柴油扣款</th><th>净结算</th></tr></thead><tbody>${rows}<tr class="summary"><td colspan="4">合计：汇总 ${summaryRows.length} 组，运单 ${totals.tripCount} 趟</td><td class="right">${totals.tripCount}</td><td class="right">${escapePrintHtml(decimal(totals.volume))}</td><td class="right">¥${escapePrintHtml(money(totals.gross))}</td><td class="right">¥${escapePrintHtml(money(totals.fuel))}</td><td class="right">¥${escapePrintHtml(money(totals.net))}</td></tr></tbody></table><div class="footer"><span>制表人：________________</span><span>审核人：________________</span></div>`,
       });
     } catch (error) {
       alert(getUserFacingErrorMessage(error, "无法打开运输汇总打印页，请稍后重试"));
@@ -489,8 +489,8 @@ export default function TransportTripLedger({
                     "装土确认",
                     "闭环 / 卸土确认",
                     "路线",
-                    "里程(km)",
-                    "方量(m³)",
+                    "里程（公里）",
+                    "方量（方）",
                     "单价",
                     "总运费",
                     "柴油扣款",
@@ -748,7 +748,7 @@ export default function TransportTripLedger({
             />
             <Stat
               label="结算方量"
-              value={`${decimal(overview.volume)} m³`}
+              value={`${decimal(overview.volume)} 方`}
               icon={<Truck className="h-4 w-4" />}
             />
             <Stat
@@ -845,9 +845,9 @@ export default function TransportTripLedger({
                         </p>
                       </TableCell>
                       <TableCell>
-                        <p>{decimal(item.actualDistanceKm)} km</p>
+                        <p>{decimal(item.actualDistanceKm)} 公里</p>
                         <p className="mt-1 text-slate-500">
-                          {decimal(item.volumeCubicMeters)} m³
+                          {decimal(item.volumeCubicMeters)} 方
                         </p>
                       </TableCell>
                       <TableCell>
@@ -1022,7 +1022,7 @@ export default function TransportTripLedger({
                           </p>
                         </TableCell>
                         <TableCell>{item.tripCount}</TableCell>
-                        <TableCell>{decimal(item.volume)} m³</TableCell>
+                        <TableCell>{decimal(item.volume)} 方</TableCell>
                         <TableCell>¥{money(item.gross)}</TableCell>
                         <TableCell>¥{money(item.fuel)}</TableCell>
                         <TableCell className="font-medium">
@@ -1103,8 +1103,8 @@ export default function TransportTripLedger({
                   <th>车牌</th>
                   <th>运单号</th>
                   <th>运输路线</th>
-                  <th>方量</th>
-                  <th>里程</th>
+                  <th>方量（方）</th>
+                  <th>里程（公里）</th>
                   <th>运价</th>
                   <th>应付运费</th>
                   <th>柴油扣款</th>
@@ -1127,7 +1127,7 @@ export default function TransportTripLedger({
                       {decimal(item.volumeCubicMeters)}
                     </td>
                     <td className="text-right">
-                      {decimal(item.actualDistanceKm)} km
+                      {decimal(item.actualDistanceKm)} 公里
                     </td>
                     <td className="text-right">
                       ¥{money(item.calculatedUnitPrice)}
@@ -1222,7 +1222,7 @@ export default function TransportTripLedger({
                 />
                 <Detail
                   label="车辆性质 / 理论方量"
-                  value={`${ownershipLabel[selectedTrip.vehicle?.ownership] ?? "—"} · ${decimal(selectedTrip.vehicle?.theoreticalVolumeCubicMeters)} m³`}
+                  value={`${ownershipLabel[selectedTrip.vehicle?.ownership] ?? "—"} · ${decimal(selectedTrip.vehicle?.theoreticalVolumeCubicMeters)} 方`}
                 />
                 <Detail
                   label="状态"
@@ -1295,11 +1295,11 @@ export default function TransportTripLedger({
                 <Detail label="结束时间" value={dateTime(selectedTrip.endAt)} />
                 <Detail
                   label="实际里程"
-                  value={`${decimal(selectedTrip.actualDistanceKm)} km`}
+                  value={`${decimal(selectedTrip.actualDistanceKm)} 公里`}
                 />
                 <Detail
                   label="运输方量 / 吨位"
-                  value={`${decimal(selectedTrip.volumeCubicMeters)} m³ / ${selectedTrip.weightTons === null ? "未登记" : `${decimal(selectedTrip.weightTons)} t`}`}
+                  value={`${decimal(selectedTrip.volumeCubicMeters)} 方 / ${selectedTrip.weightTons === null ? "未登记" : `${decimal(selectedTrip.weightTons)} 吨`}`}
                 />
                 <Detail
                   label="单价 / 总运费"

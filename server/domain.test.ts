@@ -11,6 +11,10 @@ import {
   calculateTheoreticalVolume,
   calculateTieredFreightAmount,
   canApprovePayroll,
+  DEFAULT_FREIGHT_STEP_DISTANCE_KM,
+  describeTieredFreightPricing,
+  freightStepKmToMeters,
+  freightStepMetersToKm,
   getAttendanceSourceLabel,
   getBusinessStatusLabel,
   getCardValidationStatusLabel,
@@ -93,6 +97,57 @@ describe("施工承包核心业务计算", () => {
       stepIncreasePerUnit: 1,
       settlementQuantity: 1,
     })).toThrow("递增里程单位必须大于 0 米");
+  });
+
+  it("统一以千米（默认每增加 0.5 km）按方计算阶梯运价，且消除浮点数跳档误差", () => {
+    expect(DEFAULT_FREIGHT_STEP_DISTANCE_KM).toBe(0.5);
+    expect(freightStepMetersToKm(500)).toBe(0.5);
+    expect(freightStepKmToMeters(0.5)).toBe(500);
+
+    // 对应现场磕土规则：0.5 km 起步 ¥2.00/方，每增加 0.5 km 加 ¥0.40/方
+    expect(calculateTieredFreightAmount({
+      actualDistanceKm: 0.5,
+      startDistanceKm: 0.5,
+      basePricePerUnit: 2,
+      stepDistanceKm: 0.5,
+      stepIncreasePerUnit: 0.4,
+      settlementQuantity: 15,
+    })).toEqual({ billableSteps: 0, unitPrice: 2, totalAmount: 30 });
+
+    expect(calculateTieredFreightAmount({
+      actualDistanceKm: 1.0,
+      startDistanceKm: 0.5,
+      basePricePerUnit: 2,
+      stepDistanceKm: 0.5,
+      stepIncreasePerUnit: 0.4,
+      settlementQuantity: 15,
+    })).toEqual({ billableSteps: 1, unitPrice: 2.4, totalAmount: 36 });
+
+    expect(calculateTieredFreightAmount({
+      actualDistanceKm: 1.8,
+      startDistanceKm: 0.5,
+      basePricePerUnit: 2,
+      stepDistanceKm: 0.5,
+      stepIncreasePerUnit: 0.4,
+      settlementQuantity: 15,
+    })).toEqual({ billableSteps: 3, unitPrice: 3.2, totalAmount: 48 });
+
+    // IEEE 754 边界：1.7 - 0.2 在 JS 浮点数中为 1.5000000000000002，不应误判为 4 档
+    expect(describeTieredFreightPricing({
+      distanceKm: 1.7,
+      startDistanceKm: 0.2,
+      basePricePerUnit: 2,
+      stepDistanceKm: 0.5,
+      stepIncreasePerUnit: 0.4,
+    })).toEqual({
+      distanceKm: 1.7,
+      startDistanceKm: 0.2,
+      excessDistanceKm: 1.5,
+      stepDistanceKm: 0.5,
+      billableSteps: 3,
+      extraPricePerUnit: 1.2,
+      unitPrice: 3.2,
+    });
   });
 
   it("汇总机械租赁、油料、加班、修理和进退场费用", () => {

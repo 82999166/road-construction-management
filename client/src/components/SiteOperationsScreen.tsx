@@ -466,9 +466,9 @@ export function SiteWeatherPanel({
             <div className="so-weather-grid">
               {[
                 ["相对湿度", value(w.current!.humidityPercent, "%")],
-                ["风速", value(w.current!.windKmh, " km/h")],
+                ["风速", value(w.current!.windKmh, " 公里/小时")],
                 ["风向", value(w.current!.windDirectionDegrees, "°")],
-                ["阵风", value(w.current!.gustKmh, " km/h")],
+                ["阵风", value(w.current!.gustKmh, " 公里/小时")],
                 [
                   isMet ? "1小时预报雨量" : "降水量",
                   value(

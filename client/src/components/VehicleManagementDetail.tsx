@@ -207,7 +207,7 @@ export default function VehicleManagementDetail({
                     ["能源类型", d.profile?.energyType ?? "未登记"],
                     ["排放标准", d.profile?.emissionStandard ?? "未登记"],
                     [
-                      "有效容量（m³）",
+                      "有效容量（方）",
                       d.profile?.effectiveCapacityM3 ?? "未登记",
                     ],
                     ["核定载重（吨）", d.vehicle.payloadTons ?? "未登记"],

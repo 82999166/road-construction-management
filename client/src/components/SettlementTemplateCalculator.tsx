@@ -24,20 +24,20 @@ const makeEarthRow = (id: number): EarthSurveyRow => ({ id, stakeNo: "", length:
 const makeAuxiliaryRow = (id: number, itemName = "", unit = ""): AuxiliaryRow => ({ id, mileage: "", structureType: "涵洞", itemName, unit, drawingLength: "", drawingWidth: "", drawingHeight: "", aperture: "", count: "1", quantity: "", subcontract: "", owner: "", remarks: "" });
 
 const EARTH_PRICE_LINES = [
-  { key: "soil", label: "挖土方", unit: "m³", note: "天然方" },
-  { key: "rock", label: "挖石方", unit: "m³", note: "天然方" },
-  { key: "wasteSoil", label: "土方外运", unit: "m³", note: "弃土" },
-  { key: "wasteRock", label: "石方外运", unit: "m³", note: "弃渣" },
-  { key: "borrow", label: "借方运输", unit: "m³", note: "天然方" },
-  { key: "fill", label: "路基填方", unit: "m³", note: "压实方" },
-  { key: "backfill", label: "台背回填", unit: "m³", note: "单独签证" },
+  { key: "soil", label: "挖土方", unit: "方", note: "天然方" },
+  { key: "rock", label: "挖石方", unit: "方", note: "天然方" },
+  { key: "wasteSoil", label: "土方外运", unit: "方", note: "弃土" },
+  { key: "wasteRock", label: "石方外运", unit: "方", note: "弃渣" },
+  { key: "borrow", label: "借方运输", unit: "方", note: "天然方" },
+  { key: "fill", label: "路基填方", unit: "方", note: "压实方" },
+  { key: "backfill", label: "台背回填", unit: "方", note: "单独签证" },
 ] as const;
 
 const AUXILIARY_ITEMS = [
-  ["M7.5 浆砌片石边沟", "m³"], ["C20 混凝土边沟", "m³"], ["排水沟（Ⅰ型）", "m"], ["截水沟", "m"],
-  ["急流槽", "道"], ["M7.5 浆砌片石护坡", "m³"], ["C20 混凝土护面墙", "m³"], ["片石混凝土挡墙", "m³"],
-  ["挡墙钢筋（HRB400）", "t"], ["锚杆框架梁（砼）", "m³"], ["挂网喷播植草", "m²"], ["圆管涵（φ1.0m）", "m"],
-  ["盖板涵（2×2m）", "m"], ["涵洞八字墙", "m³"], ["跌水井", "座"], ["路肩墙", "m³"],
+  ["M7.5 浆砌片石边沟", "方"], ["C20 混凝土边沟", "方"], ["排水沟（Ⅰ型）", "米"], ["截水沟", "米"],
+  ["急流槽", "道"], ["M7.5 浆砌片石护坡", "方"], ["C20 混凝土护面墙", "方"], ["片石混凝土挡墙", "方"],
+  ["挡墙钢筋（HRB400）", "吨"], ["锚杆框架梁（砼）", "方"], ["挂网喷播植草", "平方米"], ["圆管涵（φ1.0m）", "米"],
+  ["盖板涵（2×2m）", "米"], ["涵洞八字墙", "方"], ["跌水井", "座"], ["路肩墙", "方"],
 ] as const;
 
 const EMPTY_PRICE: Record<string, Price> = Object.fromEntries(EARTH_PRICE_LINES.map(line => [line.key, { subcontract: "", owner: "" }]));
@@ -139,7 +139,7 @@ export default function SettlementTemplateCalculator({ initialTab = "earthwork" 
     <CardContent className="space-y-5">
       <div className="grid gap-3 rounded-xl border border-[#dae6e1] bg-[#f8fbfa] p-3 sm:grid-cols-2 xl:grid-cols-5"><div className="space-y-1 xl:col-span-2"><Label>项目名称</Label><Input value={projectName} onChange={event => setProjectName(event.target.value)} placeholder="输入项目名称" /></div><div className="space-y-1"><Label>结算期次</Label><Input value={period} onChange={event => setPeriod(event.target.value)} placeholder="例如 2026.08" /></div><div className="space-y-1"><Label>质保金比例（%）</Label><Input type="number" min="0" value={warrantyRate} onChange={event => setWarrantyRate(event.target.value)} /></div>{tab === "earthwork" ? <><div className="space-y-1"><Label>土 K 系数</Label><Input type="number" min="0" step="0.01" value={soilCoefficient} onChange={event => setSoilCoefficient(event.target.value)} /></div><div className="space-y-1"><Label>石 K 系数</Label><Input type="number" min="0" step="0.01" value={rockCoefficient} onChange={event => setRockCoefficient(event.target.value)} /></div></> : <div className="space-y-1"><Label>结算依据</Label><Input placeholder="设计、签证或合同依据" /></div>}</div>
       <AmountSummary ownerAmount={activeCalculation.ownerAmount} subcontractAmount={activeCalculation.subcontractAmount} deductions={activeDeductions} warrantyRate={toNumber(warrantyRate)} />
-      {tab === "earthwork" ? <div className="space-y-5"><section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-[#203c48]">一、收方台账（天然方）</h3><p className="text-xs text-slate-500">填写桩号及土石方收方量；长度、宽度、深度仅作为现场辅助记录。</p></div><Button size="sm" variant="outline" className="print:hidden" onClick={() => setEarthRows(rows => [...rows, makeEarthRow(Math.max(0, ...rows.map(row => row.id)) + 1)])}><Plus className="mr-1 h-4 w-4" />增加收方行</Button></div><div className="overflow-x-auto rounded-xl border"><Table className="min-w-[1040px] text-xs"><TableHeader className="bg-[#edf1ed]"><TableRow><TableHead>#</TableHead><TableHead>桩号</TableHead><TableHead>长（m）</TableHead><TableHead>宽（m）</TableHead><TableHead>深（m）</TableHead><TableHead>挖土方（m³）</TableHead><TableHead>挖石方（m³）</TableHead><TableHead>类型</TableHead><TableHead className="print:hidden">操作</TableHead></TableRow></TableHeader><TableBody>{earthRows.map((row, index) => <TableRow key={row.id}><TableCell>{index + 1}</TableCell>{(["stakeNo", "length", "width", "depth", "soil", "rock", "materialType"] as (keyof EarthSurveyRow)[]).map(field => <TableCell key={field}><Input className="h-8 min-w-[76px]" type={["length", "width", "depth", "soil", "rock"].includes(field) ? "number" : "text"} value={row[field]} onChange={event => updateEarthRow(row.id, field, event.target.value)} /></TableCell>)}<TableCell className="print:hidden"><Button size="icon" variant="ghost" className="h-8 w-8 text-rose-600" disabled={earthRows.length === 1} onClick={() => setEarthRows(rows => rows.filter(item => item.id !== row.id))}><Trash2 className="h-4 w-4" /></Button></TableCell></TableRow>)}</TableBody></Table></div></section>
+      {tab === "earthwork" ? <div className="space-y-5"><section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-[#203c48]">一、收方台账（天然方）</h3><p className="text-xs text-slate-500">填写桩号及土石方收方量；长度、宽度、深度仅作为现场辅助记录。</p></div><Button size="sm" variant="outline" className="print:hidden" onClick={() => setEarthRows(rows => [...rows, makeEarthRow(Math.max(0, ...rows.map(row => row.id)) + 1)])}><Plus className="mr-1 h-4 w-4" />增加收方行</Button></div><div className="overflow-x-auto rounded-xl border"><Table className="min-w-[1040px] text-xs"><TableHeader className="bg-[#edf1ed]"><TableRow><TableHead>#</TableHead><TableHead>桩号</TableHead><TableHead>长（米）</TableHead><TableHead>宽（米）</TableHead><TableHead>深（米）</TableHead><TableHead>挖土方（方）</TableHead><TableHead>挖石方（方）</TableHead><TableHead>类型</TableHead><TableHead className="print:hidden">操作</TableHead></TableRow></TableHeader><TableBody>{earthRows.map((row, index) => <TableRow key={row.id}><TableCell>{index + 1}</TableCell>{(["stakeNo", "length", "width", "depth", "soil", "rock", "materialType"] as (keyof EarthSurveyRow)[]).map(field => <TableCell key={field}><Input className="h-8 min-w-[76px]" type={["length", "width", "depth", "soil", "rock"].includes(field) ? "number" : "text"} value={row[field]} onChange={event => updateEarthRow(row.id, field, event.target.value)} /></TableCell>)}<TableCell className="print:hidden"><Button size="icon" variant="ghost" className="h-8 w-8 text-rose-600" disabled={earthRows.length === 1} onClick={() => setEarthRows(rows => rows.filter(item => item.id !== row.id))}><Trash2 className="h-4 w-4" /></Button></TableCell></TableRow>)}</TableBody></Table></div></section>
         <section className="grid gap-3 rounded-xl border border-[#dae6e1] bg-[#f8fbfa] p-3 sm:grid-cols-2 xl:grid-cols-5">{([ ["utilSoil", "本桩利用土（天然）"], ["utilRock", "本桩利用石（天然）"], ["borrowSoil", "借方土（天然）"], ["borrowRock", "借方石（天然）"], ["backfill", "台背回填（压实）"] ] as const).map(([field, label]) => <div key={field} className="space-y-1"><Label>{label}</Label><Input type="number" min="0" value={earthAdjustments[field]} onChange={event => setEarthAdjustments(values => ({ ...values, [field]: event.target.value }))} /></div>)}</section>
         <PriceTable lines={earthCalculation.lines} prices={earthPrices} onPriceChange={(key, field, value) => setEarthPrices(values => ({ ...values, [key]: { ...values[key], [field]: value } }))} />
       </div> : <AuxiliaryTable rows={auxiliaryCalculation.lines} onChange={updateAuxiliaryRow} onAdd={() => setAuxiliaryRows(rows => [...rows, makeAuxiliaryRow(Math.max(0, ...rows.map(row => row.id)) + 1)])} onDelete={id => setAuxiliaryRows(rows => rows.length === 1 ? rows : rows.filter(row => row.id !== id))} />}
@@ -157,9 +157,9 @@ function PriceTable({ lines, prices, onPriceChange }: { lines: { key: string; la
 function AuxiliaryTable({ rows, onChange, onAdd, onDelete }: { rows: (AuxiliaryRow & { drawingQuantity: number; currentQuantity: number; subcontractAmount: number; ownerAmount: number; margin: number })[]; onChange: (id: number, field: keyof AuxiliaryRow, value: string) => void; onAdd: () => void; onDelete: (id: number) => void }) {
   const fields: { field: keyof AuxiliaryRow; label: string; width: string; type?: "number" | "text"; placeholder?: string }[] = [
     { field: "mileage", label: "里程桩号", width: "min-w-[104px]", placeholder: "K12+340" }, { field: "structureType", label: "构件类型", width: "min-w-[92px]", placeholder: "涵洞" },
-    { field: "itemName", label: "构件/项目名称", width: "min-w-[150px]", placeholder: "例如圆管涵" }, { field: "unit", label: "单位", width: "min-w-[68px]", placeholder: "m³" },
-    { field: "drawingLength", label: "图纸长(m)", width: "min-w-[82px]", type: "number" }, { field: "drawingWidth", label: "图纸宽(m)", width: "min-w-[82px]", type: "number" },
-    { field: "drawingHeight", label: "图纸高(m)", width: "min-w-[82px]", type: "number" }, { field: "aperture", label: "孔径/规格", width: "min-w-[100px]", placeholder: "φ1.5m" },
+    { field: "itemName", label: "构件/项目名称", width: "min-w-[150px]", placeholder: "例如圆管涵" }, { field: "unit", label: "单位", width: "min-w-[68px]", placeholder: "方" },
+    { field: "drawingLength", label: "图纸长（米）", width: "min-w-[82px]", type: "number" }, { field: "drawingWidth", label: "图纸宽（米）", width: "min-w-[82px]", type: "number" },
+    { field: "drawingHeight", label: "图纸高（米）", width: "min-w-[82px]", type: "number" }, { field: "aperture", label: "孔径/规格", width: "min-w-[100px]", placeholder: "φ1.5m" },
     { field: "count", label: "数量", width: "min-w-[70px]", type: "number" }, { field: "quantity", label: "结算方量", width: "min-w-[92px]", type: "number", placeholder: "留空自动算" },
     { field: "owner", label: "业主单价", width: "min-w-[86px]", type: "number" }, { field: "subcontract", label: "分包单价", width: "min-w-[86px]", type: "number" },
   ];

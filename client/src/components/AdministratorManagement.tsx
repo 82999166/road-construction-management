@@ -21,6 +21,7 @@ import {
   useFinancePagination,
 } from "@/components/FinanceWorkspaceNavigation";
 import AdministratorAuthorizationEditor from "@/components/AdministratorAuthorizationEditor";
+import { formatChinaDateTime } from "@/lib/businessTime";
 import { KeyRound, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
 
 type AccountStatus = "active" | "disabled";
@@ -98,10 +99,7 @@ function friendlyError(error: unknown, operation: Editor["kind"] | "list") {
 
 function signedInLabel(value: AdministratorAccount["lastSignedIn"]) {
   if (!value) return "暂无登录记录";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "暂无登录记录"
-    : date.toLocaleString("zh-CN");
+  return formatChinaDateTime(value, "暂无登录记录");
 }
 
 export default function AdministratorManagement({

@@ -147,7 +147,7 @@ describe("FinanceApprovalCenter 真实组件审核行为", () => {
     expect(text(dialog())).toContain("¥1,234.50");
     expect(text(dialog())).toContain("¥234.50");
     expect(text(dialog())).toContain("¥1,000.00");
-    expect(text(dialog())).toContain("2026/11/9 09:30:00");
+    expect(text(dialog())).toContain("2026年11月09日 09:30:00");
     expect(text(dialog())).toContain("更多原始凭证请到对应业务台账核对");
     expect(checkbox().props.checked).toBe(false);
     expect(button(approveLabel).props.disabled).toBe(true);

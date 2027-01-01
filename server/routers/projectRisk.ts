@@ -188,8 +188,8 @@ export function detectTransportRisk(trip: typeof transportTrips.$inferSelect, ru
   if (distanceKm < 2) return [];
   const speedKmh = distanceKm / (durationMinutes / 60);
   const results: CandidateRisk[] = [];
-  if (speedKmh > rule.maxTransportSpeedKmh) results.push({ category: "transport", severity: "critical", ruleCode: "TRANSPORT_SPEED_HIGH", sourceType: "transport_trip", sourceId: String(trip.id), title: "运输速度与里程不匹配", summary: `该趟平均速度 ${round(speedKmh, 1)} km/h，超过项目阈值 ${rule.maxTransportSpeedKmh} km/h，请核对起止时间、实际公里数及刷卡记录。`, evidence: { ...sharedEvidence, speedKmh: round(speedKmh, 1), thresholdKmh: rule.maxTransportSpeedKmh } });
-  if (durationMinutes > rule.maxTransportDurationMinutes) results.push({ category: "transport", severity: "warning", ruleCode: "TRANSPORT_DURATION_LONG", sourceType: "transport_trip", sourceId: String(trip.id), title: "运输时长异常偏长", summary: `该趟 ${round(distanceKm, 1)} km 已耗时 ${round(durationMinutes, 0)} 分钟，超过项目阈值 ${rule.maxTransportDurationMinutes} 分钟，请核对车辆滞留、装卸或起止时间。`, evidence: { ...sharedEvidence, thresholdMinutes: rule.maxTransportDurationMinutes } });
+  if (speedKmh > rule.maxTransportSpeedKmh) results.push({ category: "transport", severity: "critical", ruleCode: "TRANSPORT_SPEED_HIGH", sourceType: "transport_trip", sourceId: String(trip.id), title: "运输速度与里程不匹配", summary: `该趟平均速度 ${round(speedKmh, 1)} 公里/小时，超过项目阈值 ${rule.maxTransportSpeedKmh} 公里/小时，请核对起止时间、实际公里数及刷卡记录。`, evidence: { ...sharedEvidence, speedKmh: round(speedKmh, 1), thresholdKmh: rule.maxTransportSpeedKmh } });
+  if (durationMinutes > rule.maxTransportDurationMinutes) results.push({ category: "transport", severity: "warning", ruleCode: "TRANSPORT_DURATION_LONG", sourceType: "transport_trip", sourceId: String(trip.id), title: "运输时长异常偏长", summary: `该趟 ${round(distanceKm, 1)} 公里已耗时 ${round(durationMinutes, 0)} 分钟，超过项目阈值 ${rule.maxTransportDurationMinutes} 分钟，请核对车辆滞留、装卸或起止时间。`, evidence: { ...sharedEvidence, thresholdMinutes: rule.maxTransportDurationMinutes } });
   return results;
 }
 

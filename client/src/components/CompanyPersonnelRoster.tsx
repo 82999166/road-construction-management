@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toChinaDateInput, toChinaMonthInput } from "@/lib/businessTime";
 import { formatAmount, formatQuantity } from "@shared/numberFormat";
 
 export type CompanyPersonnelRosterRow = {
@@ -151,7 +152,7 @@ export default function CompanyPersonnelRoster({
     useState<CompanyPersonnelRosterRow | null>(null);
   const [editing, setEditing] = useState(false);
   const [payrollPeriod, setPayrollPeriod] = useState(() =>
-    new Date().toISOString().slice(0, 7)
+    toChinaMonthInput()
   );
   const [draft, setDraft] = useState({
     teamName: "",
@@ -168,7 +169,7 @@ export default function CompanyPersonnelRoster({
     remarks: "",
   });
   const [advanceDraft, setAdvanceDraft] = useState({
-    advanceDate: new Date().toISOString().slice(0, 10),
+    advanceDate: toChinaDateInput(),
     amount: "",
     remarks: "",
   });
@@ -222,7 +223,7 @@ export default function CompanyPersonnelRoster({
       projectId: row.projectId ? String(row.projectId) : "",
       employmentStatus:
         row.employmentStatus === "pending" ? "active" : row.employmentStatus,
-      joinedAt: row.joinedAt ? String(row.joinedAt).slice(0, 10) : "",
+      joinedAt: row.joinedAt ? toChinaDateInput(row.joinedAt) : "",
       salaryBasis: row.salaryBasis ?? "monthly",
       baseSalary: row.baseSalary == null ? "" : String(row.baseSalary),
       phoneNumber: "",

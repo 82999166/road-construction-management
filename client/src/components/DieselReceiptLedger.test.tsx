@@ -66,7 +66,7 @@ describe("柴油票据只读栏目", () => {
       mimeType: "image/png",
       url: "/controlled/image-91",
     });
-    expect(projected.refueledAt).toBe("2026/11/4 07:00:00");
+    expect(projected.refueledAt).toBe("2026年11月04日 07:00:00");
     expect(JSON.stringify(projected)).not.toContain("private");
     expect(JSON.stringify(projected)).not.toContain("FAKE-001");
   });

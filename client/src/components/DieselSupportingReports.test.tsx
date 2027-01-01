@@ -313,7 +313,7 @@ describe("指导价历史", () => {
     expect(preview(tree)?.props.rows).toEqual([
       {
         id: 1,
-        cells: [1, "6.50", "2026-11-01", "2026-11-30", "启用", "核准柴油"],
+        cells: [1, "6.50", "2026年11月01日", "2026年11月30日", "启用", "核准柴油"],
       },
     ]);
     expect(preview(tree)?.props.filterLabel).toContain(

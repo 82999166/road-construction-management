@@ -1,5 +1,6 @@
 import { TakeoffEditor } from "@/components/TakeoffEditor";
 import { TakeoffDetailDialog } from "@/components/TakeoffDetailDialog";
+import { formatTakeoffUnit } from "@/lib/takeoffEditorModel";
 import { filterFocusedTrips, filterFocusedRefuels, parseOnsiteFocus } from "@/lib/siteOperations";
 import { ConstructionWorkAreaInput } from "@/components/ConstructionWorkAreaInput";
 import { ConstructionIssuePriorityInput } from "@/components/ConstructionIssuePriorityInput";
@@ -77,6 +78,7 @@ import {
 } from "@/lib/adminWorkspaceState";
 import { escapePrintHtml, openA4LandscapePrintDocument } from "@/lib/a4Print";
 import {
+  formatChinaDate,
   formatChinaDateTime,
   toChinaDateInput,
   toChinaMonthInput,
@@ -4791,7 +4793,7 @@ export default function AdminPage({
   const saveVehicle = trpc.admin.vehicle.save.useMutation({
     onSuccess: async data => {
       toast.success(
-        `车辆台账已保存，理论方量 ${formatQuantity(data.theoreticalVolumeCubicMeters)} m³`
+        `车辆台账已保存，理论方量 ${formatQuantity(data.theoreticalVolumeCubicMeters)} 方`
       );
       setVehicleForm(EMPTY_VEHICLE_FORM);
       setVehicleEditorOpen(false);
@@ -13834,9 +13836,9 @@ export default function AdminPage({
               columns={["正式单号 / 日期", "工程项目 / 位置", "工程量 / 业主单价", "申报金额", "材料费用", "状态"]}
               rows={(subcontractTakeoffs.data ?? []).map(takeoff => ({
                 id: takeoff.id,
-                cells: [<div><p>{takeoff.takeoffNo}</p><p className="text-xs text-slate-500">{toLocalDateInput(takeoff.takeoffDate)}</p></div>,
+                cells: [<div><p>{takeoff.takeoffNo}</p><p className="text-xs text-slate-500">{formatChinaDate(takeoff.takeoffDate)}</p></div>,
                   <div className="whitespace-pre-wrap break-all"><p>{takeoff.workItem}</p><p className="text-xs text-slate-500">{takeoff.workLocation}</p></div>,
-                  `${displayUnitQuantity(takeoff.quantity, takeoff.unit)} ${takeoff.unit} × ¥${displayMoney(takeoff.unitPrice)}`,
+                  `${displayUnitQuantity(takeoff.quantity, takeoff.unit)} ${formatTakeoffUnit(takeoff.unit)} × ¥${displayMoney(takeoff.unitPrice)}`,
                   `¥${displayMoney(takeoff.declaredAmount)}`, <div><p>{takeoff.materialCost == null ? "历史未填写" : `¥${displayMoney(takeoff.materialCost)}`}</p><p className="text-xs text-slate-500">{takeoff.materialCostSource === "self_purchase" ? "自购" : takeoff.materialCostSource === "project_supplied" ? "项目部提供" : "来源未填写"}</p></div>, takeoffStatusLabels[takeoff.status] ?? "待处理"],
                 actions: <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => setMeasurementTakeoffDetail({ projectId: workspaceProjectId, id: takeoff.id })}>详情</Button>
@@ -14043,20 +14045,20 @@ export default function AdminPage({
                             </TableCell>
                             <TableCell>
                               {displayUnitQuantity(item.quantity, item.unit)}{" "}
-                              {item.unit}
+                              {formatTakeoffUnit(item.unit)}
                             </TableCell>
                             <TableCell>
                               <p>¥{displayMoney(item.upstreamAmount)}</p>
                               <p className="mt-1 text-slate-500">
                                 ¥{displayMoney(item.upstreamUnitPrice)}/
-                                {item.unit}
+                                {formatTakeoffUnit(item.unit)}
                               </p>
                             </TableCell>
                             <TableCell>
                               <p>¥{displayMoney(item.subcontractAmount)}</p>
                               <p className="mt-1 text-slate-500">
                                 ¥{displayMoney(item.subcontractUnitPrice)}/
-                                {item.unit}
+                                {formatTakeoffUnit(item.unit)}
                               </p>
                             </TableCell>
                             <TableCell
@@ -14093,7 +14095,7 @@ export default function AdminPage({
                                         },
                                         {
                                           label: "工程量",
-                                          value: `${displayUnitQuantity(item.quantity, item.unit)} ${item.unit}`,
+                                          value: `${displayUnitQuantity(item.quantity, item.unit)} ${formatTakeoffUnit(item.unit)}`,
                                         },
                                         {
                                           label: "上游金额",
@@ -14472,7 +14474,7 @@ export default function AdminPage({
                         <SelectItem key={takeoff.id} value={String(takeoff.id)}>
                           {takeoff.takeoffNo} · {takeoff.workItem} · 可分配{" "}
                           {displayUnitQuantity(takeoff.quantity, takeoff.unit)}{" "}
-                          {takeoff.unit}
+                          {formatTakeoffUnit(takeoff.unit)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -14524,10 +14526,10 @@ export default function AdminPage({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="m3">m³</SelectItem>
-                      <SelectItem value="m2">m²</SelectItem>
-                      <SelectItem value="m">m</SelectItem>
-                      <SelectItem value="t">t</SelectItem>
+                      <SelectItem value="m3">方</SelectItem>
+                      <SelectItem value="m2">平方米</SelectItem>
+                      <SelectItem value="m">米</SelectItem>
+                      <SelectItem value="t">吨</SelectItem>
                       <SelectItem value="piece">件</SelectItem>
                       <SelectItem value="set">套</SelectItem>
                       <SelectItem value="other">其他</SelectItem>
@@ -21012,7 +21014,7 @@ export default function AdminPage({
                         }
                       />
                     </Field>
-                    <Field label="运输最大平均速度（km/h）">
+                    <Field label="运输最大平均速度（公里/小时）">
                       <Input
                         type="number"
                         min="20"

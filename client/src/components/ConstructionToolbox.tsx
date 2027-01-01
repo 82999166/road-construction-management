@@ -267,7 +267,7 @@ export default function ConstructionToolbox() {
                   label="计划方量"
                   value={volume}
                   onChange={setVolume}
-                  suffix="m³"
+                  suffix="方"
                   step="0.1"
                 />
                 <p className="rounded-lg border border-[#eadcc9] bg-white p-3 text-xs leading-5 text-[#755e4d]">
@@ -286,7 +286,7 @@ export default function ConstructionToolbox() {
             </div>
             <div>
               <SectionLabel
-                title="每 1 m³ 基准"
+                title="每 1 方基准"
                 note="可按实际配合比调整；下方总量将随计划方量即时更新。"
               />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -294,37 +294,37 @@ export default function ConstructionToolbox() {
                   label="水泥"
                   value={String(mix.cementKg)}
                   onChange={value => updateMix("cementKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
                 <NumberField
                   label="矿物掺合料"
                   value={String(mix.mineralAdmixtureKg)}
                   onChange={value => updateMix("mineralAdmixtureKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
                 <NumberField
                   label="砂"
                   value={String(mix.sandKg)}
                   onChange={value => updateMix("sandKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
                 <NumberField
                   label="石"
                   value={String(mix.stoneKg)}
                   onChange={value => updateMix("stoneKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
                 <NumberField
                   label="水"
                   value={String(mix.waterKg)}
                   onChange={value => updateMix("waterKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
                 <NumberField
                   label="外加剂"
                   value={String(mix.chemicalAdmixtureKg)}
                   onChange={value => updateMix("chemicalAdmixtureKg", value)}
-                  suffix="kg/m³"
+                  suffix="千克/方"
                 />
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -365,13 +365,13 @@ export default function ConstructionToolbox() {
                 label="柴油消耗"
                 value={fuelLiters}
                 onChange={setFuelLiters}
-                suffix="L"
+                suffix="升"
               />
               <NumberField
                 label="柴油单价"
                 value={fuelPrice}
                 onChange={setFuelPrice}
-                suffix="元/L"
+                suffix="元/升"
               />
               <NumberField
                 label="人工费用"
@@ -408,25 +408,25 @@ export default function ConstructionToolbox() {
                 label="预设运距"
                 value={distance}
                 onChange={setDistance}
-                suffix="km"
+                suffix="公里"
               />
               <NumberField
                 label="运输方量"
                 value={quantity}
                 onChange={setQuantity}
-                suffix="m³"
+                suffix="方"
               />
               <NumberField
                 label="首公里单价"
                 value={basePrice}
                 onChange={setBasePrice}
-                suffix="元/m³"
+                suffix="元/方"
               />
               <NumberField
-                label="超 1 km 加价"
+                label="超 1 公里加价"
                 value={extraRate}
                 onChange={setExtraRate}
-                suffix="元/m³/km"
+                suffix="元/方/公里"
               />
             </div>
             <ResultMetric

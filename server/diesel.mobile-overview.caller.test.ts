@@ -1,5 +1,5 @@
 import { getTableName } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * 移动柴油台账筛选与单条记录详情的真实 caller 测试。
@@ -96,10 +96,15 @@ function database(rows: Record<string, any[]>) {
 
 describe("移动柴油台账筛选与记录详情", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-15T02:00:00Z"));
     vi.resetAllMocks();
     mocks.scope.mockResolvedValue(undefined);
     mocks.permission.mockResolvedValue({ allowed: true, hasDetailedPermissions: true });
     mocks.dataScope.mockResolvedValue({ userId: 9, hasAllProjects: true, projectIds: [], organizationIds: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("台账视图返回项目内车辆与机械资源清单，记录携带资源名称", async () => {

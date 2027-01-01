@@ -21,10 +21,10 @@ type Draft = {
 };
 const tabs = ["视频管理", "天气地点", "天气接入", "使用说明"] as const;
 const thresholdLabels = {
-  windKmh: "风速 km/h（10–150）",
-  gustKmh: "阵风 km/h（10–200）",
-  precipitationMm: "降水量 mm（0.1–100）",
-  visibilityMeters: "低能见度 m（50–10000）",
+  windKmh: "风速 公里/小时（10–150）",
+  gustKmh: "阵风 公里/小时（10–200）",
+  precipitationMm: "降水量 毫米（0.1–100）",
+  visibilityMeters: "低能见度 米（50–10000）",
   heatC: "高温 °C（25–50）",
   coldC: "低温 °C（-40–10）",
 };

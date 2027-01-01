@@ -77,6 +77,8 @@ import {
   calculateTheoreticalVolume,
   calculateTieredFreightAmount,
   ConstructionDomainError,
+  freightStepKmToMeters,
+  freightStepMetersToKm,
   getBusinessStatusLabel,
   getCardValidationStatusLabel,
   getSafeCardValidationReason,
@@ -302,6 +304,7 @@ async function saveTransportNfcSingleScanCloseEnabled(
 
 import {
   getPublishedTencentMapConfiguration,
+  tencentEstimateDrivingDistanceKm,
   tencentGeocodeAddress,
 } from "../services/tencentMapService";
 
@@ -532,7 +535,7 @@ const vehicleInput = z.object({
   status: z.enum(["active", "suspended", "disabled"]),
 });
 
-/** 阶梯运价规则。每 500 米的步长可按合同调整，基础价格按结算单位而非趟次硬编码。 */
+/** 阶梯运价规则。统一以公里作为业务端距离口径（默认每增加 0.5 公里递增），底层存储精确到整数米并兼容旧参数。 */
 const freightRuleInput = z
   .object({
     id: z.number().int().positive().optional(),
@@ -541,7 +544,8 @@ const freightRuleInput = z
     settlementUnit: z.enum(["cubic_meter", "ton", "trip"]),
     startDistanceKm: z.number().min(0).max(9999),
     basePricePerUnit: z.number().min(0).max(999999999999.99),
-    stepMeters: z.number().int().min(1).max(100000).default(500),
+    stepDistanceKm: z.number().min(0.001).max(100).optional(),
+    stepMeters: z.number().int().min(1).max(100000).optional(),
     stepIncreasePerUnit: z.number().min(0).max(999999999999.99).default(0),
     effectiveFrom: businessDateSchema,
     effectiveTo: businessDateSchema.nullable().optional(),
@@ -2196,7 +2200,7 @@ async function recordTransportCardEvent(
     summary: `运输${eventType === "load" ? "装土" : "卸土"}刷卡确认成功${siteName ? `：${siteName}` : ""}`,
   });
   const eventLabel = eventType === "load" ? "装土" : "卸土";
-  const tripFinancialSummary = `车辆 ${vehicle.plateNo} 今日第 ${dailyVehicleTripOrdinal} 车${eventLabel}成功${siteName ? `，地点 ${siteName}` : ""}；里程 ${trip.actualDistanceKm ? `${Number(trip.actualDistanceKm).toFixed(2)} km` : "待补录"}，运费 ${trip.calculatedAmount ? `¥${Number(trip.calculatedAmount).toFixed(2)}` : "待核算"}。`;
+  const tripFinancialSummary = `车辆 ${vehicle.plateNo} 今日第 ${dailyVehicleTripOrdinal} 车${eventLabel}成功${siteName ? `，地点 ${siteName}` : ""}；里程 ${trip.actualDistanceKm ? `${Number(trip.actualDistanceKm).toFixed(2)} 公里` : "待补录"}，运费 ${trip.calculatedAmount ? `¥${Number(trip.calculatedAmount).toFixed(2)}` : "待核算"}。`;
   if (eventType === "unload") {
     // 站内通知只记录必要的闭环结果，不暴露定位坐标、司机电话或结算账户等敏感字段。
     const recipientUserIds = Array.from(
@@ -9934,11 +9938,15 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
       await assertProjectInCurrentScope(ctx, input.projectId);
       const db = businessDocumentCreationDatabase() ?? await getDb();
       if (!db) return [];
-      return db
+      const rows = await db
         .select()
         .from(freightRateRules)
         .where(eq(freightRateRules.projectId, input.projectId))
         .orderBy(desc(freightRateRules.effectiveFrom));
+      return rows.map(row => ({
+        ...row,
+        stepDistanceKm: freightStepMetersToKm(row.stepMeters),
+      }));
     }),
 
   /** 保存项目运输阶梯运价。司机无权维护合同价格，以防绕过审核调整运费。 */
@@ -9971,13 +9979,18 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           code: "INTERNAL_SERVER_ERROR",
           message: "数据库连接暂不可用",
         });
+      const resolvedStepMeters =
+        input.stepDistanceKm !== undefined
+          ? freightStepKmToMeters(input.stepDistanceKm)
+          : (input.stepMeters ?? 500);
+      const resolvedStepKm = freightStepMetersToKm(resolvedStepMeters);
       const values = {
         projectId: input.projectId,
         materialName: input.materialName ?? null,
         settlementUnit: input.settlementUnit,
         startDistanceKm: String(input.startDistanceKm),
         basePricePerUnit: String(roundMoney(input.basePricePerUnit)),
-        stepMeters: input.stepMeters,
+        stepMeters: resolvedStepMeters,
         stepIncreasePerUnit: String(roundMoney(input.stepIncreasePerUnit)),
         effectiveFrom: toBusinessDate(input.effectiveFrom),
         effectiveTo: input.effectiveTo
@@ -10009,7 +10022,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         action: input.id ? "update_freight_rule" : "create_freight_rule",
         targetType: "freight_rate_rule",
         targetId: String(input.id ?? input.projectId),
-        summary: `维护运输阶梯运价规则：${input.settlementUnit}`,
+        summary: `维护运输阶梯运价规则：${input.settlementUnit}，起步 ${input.startDistanceKm} 公里 ¥${roundMoney(input.basePricePerUnit)}，每增 ${resolvedStepKm} 公里 +¥${roundMoney(input.stepIncreasePerUnit)}`,
       });
       return { success: true };
     }),
@@ -10336,14 +10349,117 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
           .from(transportSites)
           .where(eq(transportSites.projectId, input.projectId)),
       ]);
-      return routes.map(route => ({
-        ...route,
-        ...effectiveTransportSafety(
-          sites.find(site => site.id === route.unloadSiteId),
-          route
-        ),
-        safetySource: "unload_site" as const,
-      }));
+      const siteById = new Map(sites.map(site => [site.id, site]));
+      return routes.map(route => {
+        const loadSite = siteById.get(route.loadSiteId);
+        const unloadSite = siteById.get(route.unloadSiteId);
+        const hasBothCoords =
+          loadSite &&
+          unloadSite &&
+          loadSite.latitude !== null &&
+          loadSite.longitude !== null &&
+          unloadSite.latitude !== null &&
+          unloadSite.longitude !== null;
+        const siteStraightDistanceKm = hasBothCoords
+          ? Math.round(
+              calculateCoordinateDistanceMeters(
+                Number(loadSite.latitude),
+                Number(loadSite.longitude),
+                Number(unloadSite.latitude),
+                Number(unloadSite.longitude)
+              )
+            ) / 1000
+          : null;
+        return {
+          ...route,
+          ...effectiveTransportSafety(unloadSite, route),
+          siteStraightDistanceKm,
+          safetySource: "unload_site" as const,
+        };
+      });
+    }),
+
+  /** 测算装土点与卸土点之间的距离（统一以公里为单位返回，不暴露底层经纬度）。 */
+  estimateSitePairDistance: protectedProcedure
+    .input(
+      z.object({
+        projectId: z.number().int().positive(),
+        loadSiteId: z.number().int().positive(),
+        unloadSiteId: z.number().int().positive(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      await assertTransportAccess(ctx);
+      await assertProjectInCurrentScope(ctx, input.projectId);
+      if (input.loadSiteId === input.unloadSiteId) {
+        return {
+          resolved: false,
+          straightDistanceKm: null as number | null,
+          drivingDistanceKm: null as number | null,
+          recommendedDistanceKm: null as number | null,
+        };
+      }
+      const db = businessDocumentCreationDatabase() ?? await getDb();
+      if (!db) {
+        return {
+          resolved: false,
+          straightDistanceKm: null as number | null,
+          drivingDistanceKm: null as number | null,
+          recommendedDistanceKm: null as number | null,
+        };
+      }
+      const [loadSite, unloadSite] = await Promise.all([
+        db
+          .select()
+          .from(transportSites)
+          .where(eq(transportSites.id, input.loadSiteId))
+          .limit(1)
+          .then(rows => rows[0]),
+        db
+          .select()
+          .from(transportSites)
+          .where(eq(transportSites.id, input.unloadSiteId))
+          .limit(1)
+          .then(rows => rows[0]),
+      ]);
+      if (
+        !loadSite ||
+        !unloadSite ||
+        loadSite.projectId !== input.projectId ||
+        unloadSite.projectId !== input.projectId ||
+        loadSite.latitude === null ||
+        loadSite.longitude === null ||
+        unloadSite.latitude === null ||
+        unloadSite.longitude === null
+      ) {
+        return {
+          resolved: false,
+          straightDistanceKm: null as number | null,
+          drivingDistanceKm: null as number | null,
+          recommendedDistanceKm: null as number | null,
+        };
+      }
+      const fromLat = Number(loadSite.latitude);
+      const fromLng = Number(loadSite.longitude);
+      const toLat = Number(unloadSite.latitude);
+      const toLng = Number(unloadSite.longitude);
+      const straightDistanceKm =
+        Math.round(
+          calculateCoordinateDistanceMeters(fromLat, fromLng, toLat, toLng)
+        ) / 1000;
+      const drivingDistanceKm = await tencentEstimateDrivingDistanceKm(
+        fromLat,
+        fromLng,
+        toLat,
+        toLng
+      );
+      const recommendedDistanceKm = drivingDistanceKm ?? straightDistanceKm;
+      return {
+        resolved: true,
+        straightDistanceKm,
+        drivingDistanceKm,
+        recommendedDistanceKm,
+      };
     }),
 
   /** 特殊场景开关：首次 NFC 刷卡发票可直接结束运单，但仍按路线最短时间拦截同车连续开票。 */
@@ -10520,7 +10636,7 @@ await assertProjectInCurrentScope(ctx, input.projectId); }}, async db => {
         targetId: String(
           input.id ?? `${input.loadSiteId}-${input.unloadSiteId}`
         ),
-        summary: `维护运输路线预设：${loadSite.name} → ${unloadSite.name}，${input.presetDistanceKm} km，最短 ${safety.minimumTransitMinutes} 分钟（${safety.minimumTransitEnabled ? "拦截" : "提示"}），卸土容差 ${safety.unloadGeofenceMeters} 米（${safety.unloadGeofenceEnabled ? "拦截" : "提示"}），卸土补刷卡闭环${values.unloadOnlyCloseEnabled ? "开启" : "关闭"}`,
+        summary: `维护运输路线预设：${loadSite.name} → ${unloadSite.name}，${input.presetDistanceKm} 公里，最短 ${safety.minimumTransitMinutes} 分钟（${safety.minimumTransitEnabled ? "拦截" : "提示"}），卸土容差 ${safety.unloadGeofenceMeters} 米（${safety.unloadGeofenceEnabled ? "拦截" : "提示"}），卸土补刷卡闭环${values.unloadOnlyCloseEnabled ? "开启" : "关闭"}`,
       });
       return { success: true };
     }),

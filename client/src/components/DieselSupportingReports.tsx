@@ -11,7 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { downloadCurrentFilteredCsv } from "@/lib/a4Print";
-import { formatChinaDate, formatChinaDateTime } from "@/lib/businessTime";
+import {
+  formatChinaDate,
+  formatChinaDateTime,
+  toChinaDateInput,
+} from "@/lib/businessTime";
 import { formatAmount, formatQuantity } from "../../../shared/numberFormat";
 import { Download, Printer } from "lucide-react";
 
@@ -448,7 +452,7 @@ export function DieselPriceHistory({
     () =>
       ready
         ? rows.filter(row => {
-            const date = formatChinaDate(row.effectiveFrom, "");
+            const date = toChinaDateInput(row.effectiveFrom);
             return (
               (status === "all" || row.status === status) &&
               (!dateFrom || (!!date && date >= dateFrom)) &&

@@ -387,3 +387,42 @@ export async function testTencentMapConnection(
       "腾讯位置服务 WebService 接口校验通过，地图选点与中文地址解析可正常使用。",
   };
 }
+
+type DistanceMatrixPayload = {
+  rows?: Array<{
+    elements?: Array<{
+      distance?: number;
+      duration?: number;
+      status?: number;
+    }>;
+  }>;
+};
+
+/**
+ * 测算装土点与卸土点之间的驾车路线距离，统一返回公里（保留 3 位小数）。
+ * 若未配置腾讯位置服务或路线规划暂不可用则返回 null，由调用方回退直线参考距离。
+ */
+export async function tencentEstimateDrivingDistanceKm(
+  fromLatitude: number,
+  fromLongitude: number,
+  toLatitude: number,
+  toLongitude: number
+): Promise<number | null> {
+  try {
+    const payload = await callTencentWebService<DistanceMatrixPayload>(
+      "/ws/distance/v1/matrix",
+      {
+        mode: "driving",
+        from: `${fromLatitude},${fromLongitude}`,
+        to: `${toLatitude},${toLongitude}`,
+      }
+    );
+    const meters = payload.result?.rows?.[0]?.elements?.[0]?.distance;
+    if (typeof meters !== "number" || !Number.isFinite(meters) || meters <= 0) {
+      return null;
+    }
+    return Math.round(meters) / 1000;
+  } catch {
+    return null;
+  }
+}

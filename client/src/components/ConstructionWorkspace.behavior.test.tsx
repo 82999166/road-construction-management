@@ -482,7 +482,7 @@ describe("施工筛选、动作和输出纯行为", () => {
     expect(output).toHaveLength(headers.length);
     expect(cell("序号")).toBe("251");
     expect(cell("正式单号")).toBe("历史未编统一号");
-    expect(cell("日报日期")).toBe("2026-11-04");
+    expect(cell("日报日期")).toBe("2026年11月04日");
     expect(cell("累计进度(%)")).toBe("25.00");
     expect(cell("施工内容")).toBe("第一行\n第二行完整");
     expect(cell("问题记录")).toBe("' =HYPERLINK(\"恶意\")");

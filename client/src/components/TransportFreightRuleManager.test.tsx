@@ -23,4 +23,14 @@ describe("PC 阶梯运价设置", () => {
     expect(source).toContain("status: draft.status");
     expect(source).toContain("effectiveFrom: draft.effectiveFrom");
   });
+
+  it("统一使用公里（默认每增加 0.5 公里按方加价）展示与保存，并安全回显生效日期", () => {
+    expect(source).toContain("起步里程（公里）");
+    expect(source).toContain("递增里程步长（公里）");
+    expect(source).toContain("0.5 公里（默认）");
+    expect(source).toContain("stepDistanceKm");
+    expect(source).toContain("describeTieredFreightPricing");
+    expect(source).toContain("toDateInputValue(rule.effectiveFrom)");
+    expect(source).not.toContain("递增步长（米）");
+  });
 });

@@ -231,7 +231,7 @@ export function VehicleFinanceCharts({
           subtitle={`${periodLabel}登记里程 ${formatQuantity(summary.distanceKm)} 公里${
             summary.fuelLitersPerKm == null
               ? ""
-              : ` · 登记油耗 ${formatAmount(summary.fuelLitersPerKm * 100)} L/100km`
+              : ` · 登记油耗 ${formatAmount(summary.fuelLitersPerKm * 100)} 升/百公里`
           }`}
           empty={!hasConsumption}
         >
@@ -249,8 +249,8 @@ export function VehicleFinanceCharts({
                   <FinanceTooltip
                     format={item =>
                       item.dataKey === "litersPer100Km"
-                        ? `${formatQuantity(item.value)} L/100km`
-                        : `¥${formatAmount(item.value)}/km`
+                        ? `${formatQuantity(item.value)} 升/百公里`
+                        : `¥${formatAmount(item.value)}/公里`
                     }
                   />
                 }
@@ -260,7 +260,7 @@ export function VehicleFinanceCharts({
                 yAxisId="liters"
                 type="monotone"
                 dataKey="litersPer100Km"
-                name="登记油耗（L/100km）"
+                name="登记油耗（升/百公里）"
                 stroke="var(--chart-3)"
                 strokeWidth={2}
                 dot={{ r: 2 }}
@@ -270,7 +270,7 @@ export function VehicleFinanceCharts({
                 yAxisId="cost"
                 type="monotone"
                 dataKey="fuelCostPerKm"
-                name="每公里油费（元/km）"
+                name="每公里油费（元/公里）"
                 stroke="var(--chart-1)"
                 strokeWidth={2}
                 dot={{ r: 2 }}

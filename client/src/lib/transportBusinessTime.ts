@@ -4,9 +4,8 @@ import { formatChinaDate } from "./businessTime";
 export const TRANSPORT_BUSINESS_DAY_NOTICE =
   "统计/结算按北京时间，起始日 00:00:00 至结束日 23:59:59（含该秒内全部毫秒，起止当天均包含）。";
 
-/** DATE 是业务日标签，不将日期字符串再次按设备时区解析或偏移。 */
+/** DATE 是业务日标签，直接输出中文年月日格式，不将日期字符串再次按设备时区解析或偏移。 */
 export function formatTransportBusinessDate(value: Date | string | null | undefined) {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   return formatChinaDate(value);
 }
 

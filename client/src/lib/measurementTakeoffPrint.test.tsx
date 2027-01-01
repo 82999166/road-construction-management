@@ -63,7 +63,7 @@ describe("收方独立A4完整输出", () => {
     const data = detail();
     data.record.declaredAmount = "999.99"; // 故意与数量×单价不同，打印须保留服务端值。
     const html = buildTakeoffPrintHtml(data);
-    for (const value of ["项目部工程量收方记录表", "道路改建项目", "SF-20261125-0101", "2026-11-25", "桥台背填工程", "K10+100 左幅台背", "录入甲", "复核乙", "12.345", "2.00", "999.99", "m³"]) expect(html).toContain(value);
+    for (const value of ["项目部工程量收方记录表", "道路改建项目", "SF-20261125-0101", "2026年11月25日", "桥台背填工程", "K10+100 左幅台背", "录入甲", "复核乙", "12.345", "2.00", "999.99", "方"]) expect(html).toContain(value);
     expect(html).toContain("服务端申报金额（元）");
     expect(html).not.toContain("24.69");
     expect(data.record.quantity).toBe("12.345");
@@ -127,15 +127,15 @@ describe("收方独立A4完整输出", () => {
     expect(cleared).toContain('<div class="takeoff-prose">未填写</div>');
     expect(cleared).toContain("未填写测量明细");
   });
-  it("Date及string日期均支持，字符串保留时区与完整历史日期文本", () => {
+  it("Date及string日期均支持，标准日期转为北京时间中文格式且保留完整历史备注文本", () => {
     const data = detail(); data.record.takeoffDate = new Date("2026-11-25T00:00:00Z");
     data.evidences[0].capturedAt = new Date("2026-11-25T01:02:03Z");
     let html = buildTakeoffPrintHtml(data);
-    expect(html).toContain("2026-11-25"); expect(html).toContain("2026-11-25 01:02:03.000 UTC");
+    expect(html).toContain("2026年11月25日"); expect(html).toContain("2026年11月25日 09:02:03");
     data.record.takeoffDate = "2026-11-25（历史原文完整-END）";
     data.evidences[0].capturedAt = "2026-11-25T07:30:00+08:00";
     html = buildTakeoffPrintHtml(data);
-    expect(html).toContain(data.record.takeoffDate); expect(html).toContain(data.evidences[0].capturedAt);
+    expect(html).toContain(data.record.takeoffDate); expect(html).toContain("2026年11月25日 07:30:00");
   });
   it("184mm页内上限、12mm边距、thead重复、长行自然分页，无整个section防分页", () => {
     const html = buildTakeoffPrintHtml(detail());

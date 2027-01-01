@@ -565,7 +565,7 @@ export function VehicleLifecycleForm({
           {field("registeredOn", "登记日期", "date")}
           {field("energyType", "能源类型")}
           {field("emissionStandard", "排放标准")}
-          {field("effectiveCapacityM3", "有效容量（立方米）", "number")}
+          {field("effectiveCapacityM3", "有效容量（方）", "number")}
           {select("trailerVehicleId", "关联挂车", [
             ["", "未关联"],
             ...vehicles

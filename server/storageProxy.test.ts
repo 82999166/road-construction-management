@@ -7,6 +7,9 @@ import path from "path";
 vi.mock("./_core/env", () => ({
   ENV: { forgeApiUrl: "https://forge.example", forgeApiKey: "test-forge-key", selfHostStorageDir: "" },
 }));
+vi.mock("./db", () => ({
+  getDb: async () => null,
+}));
 
 import { ENV } from "./_core/env";
 import { registerStorageProxy } from "./_core/storageProxy";

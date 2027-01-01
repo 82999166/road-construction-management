@@ -65,7 +65,7 @@ describe("柴油辅助报表真实渲染", () => {
     expect(html).toContain("overflow-x-auto");
     expect(html).toContain("启用");
     expect(html).toContain("未设置结束日期");
-    expect(html).toContain("2026-11-01");
+    expect(html).toContain("2026年11月01日");
     expect(html).toContain("真实核准记录");
     expect(html).toContain("不按会计月份");
     expect(html).toContain('type="date"');

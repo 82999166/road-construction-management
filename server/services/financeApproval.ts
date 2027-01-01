@@ -277,7 +277,7 @@ async function readPending(
       ...row,
       period: `${dateText(row.start)?.slice(0, 10)} 至 ${dateText(row.end)?.slice(0, 10)}`,
       deduction: money(row.fuel) + money(row.asset) + money(row.carry),
-      summary: `${row.kind === "lease" ? "租赁" : row.kind === "adjustment" ? "调整" : "运费"}结算；${row.tripCount} 趟，${row.volume} m³；油款 ${row.fuel}，资产费用 ${row.asset}，前期抵扣 ${row.carry}${row.basis ? `；${row.basis}` : ""}`,
+      summary: `${row.kind === "lease" ? "租赁" : row.kind === "adjustment" ? "调整" : "运费"}结算；${row.tripCount} 趟，${row.volume} 方；油款 ${row.fuel}，资产费用 ${row.asset}，前期抵扣 ${row.carry}${row.basis ? `；${row.basis}` : ""}`,
     }));
   }
   if (type === "machine") {

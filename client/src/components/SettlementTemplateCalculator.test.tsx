@@ -22,9 +22,9 @@ describe("原生计量结算模板", () => {
 
     expect(markup).toContain("附属工程构件清单与双价测算");
     expect(markup).toContain("里程桩号");
-    expect(markup).toContain("图纸长(m)");
-    expect(markup).toContain("图纸宽(m)");
-    expect(markup).toContain("图纸高(m)");
+    expect(markup).toContain("图纸长（米）");
+    expect(markup).toContain("图纸宽（米）");
+    expect(markup).toContain("图纸高（米）");
     expect(markup).toContain("自动方量");
     expect(markup).toContain("业主金额");
     expect(markup).toContain("分包金额");

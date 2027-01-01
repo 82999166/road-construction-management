@@ -44,5 +44,8 @@ describe("装卸土点与路线编辑", () => {
     expect(source).toContain("id: routeDraft.id ?? undefined");
     expect(source).toContain("minimumTransitEnabled");
     expect(source).toContain("unloadGeofenceEnabled");
+    expect(source).toContain("estimateSitePairDistance");
+    expect(source).toContain("装卸运距（公里）");
+    expect(source).toContain("本路线执行单价自动核算");
   });
 });

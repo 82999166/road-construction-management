@@ -1,24 +1,19 @@
 import type { SiteRisk, SiteTransportEvent } from "@shared/siteOperations";
+import { formatChinaDateTime, toChinaDateInput } from "@/lib/businessTime";
 
 export function getChinaBusinessDate(now = new Date()): string {
-  const d = new Date(now.getTime() + 8 * 3600000);
-  return d.toISOString().slice(0, 10);
+  return toChinaDateInput(now);
 }
 export function siteTime(
   value: string | Date | null | undefined,
   withDate = false
 ): string {
   if (!value) return "未记录";
-  const d = new Date(value);
-  if (!Number.isFinite(d.getTime())) return "未记录";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    hour12: false,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    ...(withDate ? { year: "numeric", month: "2-digit", day: "2-digit" } : {}),
-  }).format(d);
+  if (withDate) {
+    return formatChinaDateTime(value, "未记录");
+  }
+  const formatted = formatChinaDateTime(value, "");
+  return formatted ? formatted.split(" ")[1] ?? "未记录" : "未记录";
 }
 export type SiteDetailTarget = {
   target: "transport" | "diesel";

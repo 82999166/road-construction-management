@@ -25,16 +25,16 @@ describe("运输北京时间日期及整日范围展示", () => {
   });
 
   it("DATE 标签不做时区偏移，时间戳则沿用现有北京时间转换", () => {
-    expect(formatTransportBusinessDate("2026-11-01")).toBe("2026-11-01");
-    expect(formatTransportBusinessDate("2026-10-31T16:00:00Z")).toBe("2026-11-01");
-    expect(formatTransportBusinessDate(new Date("2026-10-31T16:00:00Z"))).toBe("2026-11-01");
+    expect(formatTransportBusinessDate("2026-11-01")).toBe("2026年11月01日");
+    expect(formatTransportBusinessDate("2026-10-31T16:00:00Z")).toBe("2026年11月01日");
+    expect(formatTransportBusinessDate(new Date("2026-10-31T16:00:00Z"))).toBe("2026年11月01日");
   });
 
   it("同日及跨月范围明确从00点到末日23:59:59并含末秒毫秒", () => {
     expect(formatTransportBusinessDateRange("2026-11-01", "2026-11-01"))
-      .toBe("北京时间 2026-11-01 00:00:00 至 2026-11-01 23:59:59（含该秒内全部毫秒）");
+      .toBe("北京时间 2026年11月01日 00:00:00 至 2026年11月01日 23:59:59（含该秒内全部毫秒）");
     expect(formatTransportBusinessDateRange("2026-10-31", "2026-11-01"))
-      .toBe("北京时间 2026-10-31 00:00:00 至 2026-11-01 23:59:59（含该秒内全部毫秒）");
+      .toBe("北京时间 2026年10月31日 00:00:00 至 2026年11月01日 23:59:59（含该秒内全部毫秒）");
     expect(TRANSPORT_BUSINESS_DAY_NOTICE).toContain("起止当天均包含");
   });
 

@@ -37,6 +37,7 @@ import { trpc } from "@/lib/trpc";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
 import {
   AlertTriangle,
+  Calculator,
   MapPin,
   Pencil,
   Plus,
@@ -45,7 +46,17 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { formatQuantity } from "@shared/numberFormat";
+import {
+  describeTieredFreightPricing,
+  freightStepMetersToKm,
+} from "@shared/domain";
+import { formatAmount, formatQuantity } from "@shared/numberFormat";
+
+const ROUTE_UNIT_SHORT_LABEL = {
+  cubic_meter: "方",
+  ton: "吨",
+  trip: "趟",
+} as const;
 
 type SiteDraft = {
   id: number | null;
@@ -134,6 +145,50 @@ export function TransportRouteConfigurationEditor({
     () => (freightRules.data ?? []).filter(rule => rule.status === "active"),
     [freightRules.data]
   );
+  const ruleById = useMemo(
+    () => new Map((freightRules.data ?? []).map(rule => [rule.id, rule])),
+    [freightRules.data]
+  );
+
+  const pairDistanceQuery = trpc.transport.estimateSitePairDistance.useQuery(
+    {
+      projectId: projectId ?? 0,
+      loadSiteId: Number(routeDraft?.loadSiteId || 0),
+      unloadSiteId: Number(routeDraft?.unloadSiteId || 0),
+    },
+    {
+      enabled:
+        Boolean(projectId) &&
+        Boolean(routeDraft) &&
+        Number(routeDraft?.loadSiteId) > 0 &&
+        Number(routeDraft?.unloadSiteId) > 0 &&
+        routeDraft?.loadSiteId !== routeDraft?.unloadSiteId,
+    }
+  );
+
+  const routePricingPreview = useMemo(() => {
+    if (!routeDraft) return null;
+    const distanceKm = Number(routeDraft.distanceKm);
+    const rule = ruleById.get(Number(routeDraft.freightRuleId));
+    if (!rule || !Number.isFinite(distanceKm) || distanceKm <= 0) return null;
+    const stepKm =
+      "stepDistanceKm" in rule && typeof rule.stepDistanceKm === "number"
+        ? rule.stepDistanceKm
+        : freightStepMetersToKm(rule.stepMeters);
+    const detail = describeTieredFreightPricing({
+      distanceKm,
+      startDistanceKm: Number(rule.startDistanceKm),
+      basePricePerUnit: Number(rule.basePricePerUnit),
+      stepDistanceKm: stepKm,
+      stepIncreasePerUnit: Number(rule.stepIncreasePerUnit),
+    });
+    return {
+      ...detail,
+      basePricePerUnit: Number(rule.basePricePerUnit),
+      stepIncreasePerUnit: Number(rule.stepIncreasePerUnit),
+      unitLabel: ROUTE_UNIT_SHORT_LABEL[rule.settlementUnit] ?? "方",
+    };
+  }, [routeDraft, ruleById]);
 
   const saveSite = trpc.transport.saveSite.useMutation({
     onSuccess: async (_, variables) => {
@@ -445,8 +500,28 @@ export function TransportRouteConfigurationEditor({
               {routes.data.map(route => {
                 const load = siteById.get(route.loadSiteId);
                 const unload = siteById.get(route.unloadSiteId);
+                const rule = ruleById.get(route.freightRuleId);
                 const unloadReady =
                   Boolean(unload?.address) && unload?.addressResolved;
+                const ruleStepKm = rule
+                  ? "stepDistanceKm" in rule &&
+                    typeof rule.stepDistanceKm === "number"
+                    ? rule.stepDistanceKm
+                    : freightStepMetersToKm(rule.stepMeters)
+                  : null;
+                const routeUnitLabel = rule
+                  ? (ROUTE_UNIT_SHORT_LABEL[rule.settlementUnit] ?? "方")
+                  : "方";
+                const pricing =
+                  rule && ruleStepKm
+                    ? describeTieredFreightPricing({
+                        distanceKm: Number(route.presetDistanceKm),
+                        startDistanceKm: Number(rule.startDistanceKm),
+                        basePricePerUnit: Number(rule.basePricePerUnit),
+                        stepDistanceKm: ruleStepKm,
+                        stepIncreasePerUnit: Number(rule.stepIncreasePerUnit),
+                      })
+                    : null;
                 return (
                   <div
                     key={route.id}
@@ -459,16 +534,30 @@ export function TransportRouteConfigurationEditor({
                           {load?.name ?? `装土点 #${route.loadSiteId}`} →{" "}
                           {unload?.name ?? `卸土点 #${route.unloadSiteId}`}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {formatQuantity(route.presetDistanceKm)} km · 运价 #
-                          {route.freightRuleId} ·{" "}
-                          {route.status === "active" ? "启用" : "停用"}
+                        <p className="mt-1 text-xs text-slate-600">
+                          运距 {formatQuantity(route.presetDistanceKm)} 公里
+                          {pricing
+                            ? ` · 执行单价 ¥${formatAmount(pricing.unitPrice)}/${routeUnitLabel}`
+                            : ` · 运价 #${route.freightRuleId}`}{" "}
+                          · {route.status === "active" ? "启用" : "停用"}
                         </p>
+                        {rule && ruleStepKm && pricing ? (
+                          <p className="mt-0.5 text-xs text-[#32665d]">
+                            {formatQuantity(rule.startDistanceKm)} 公里起步 ¥
+                            {formatAmount(rule.basePricePerUnit)}/
+                            {routeUnitLabel} · 每增 {formatQuantity(ruleStepKm)}{" "}
+                            公里 +¥{formatAmount(rule.stepIncreasePerUnit)}/
+                            {routeUnitLabel}
+                            {pricing.billableSteps > 0
+                              ? `（增距 ${formatQuantity(pricing.excessDistanceKm)} 公里，计 ${pricing.billableSteps} 档）`
+                              : "（起步里程内）"}
+                          </p>
+                        ) : null}
                         <p
                           className={`mt-1 text-xs ${unloadReady ? "text-[#30756d]" : "font-medium text-[#b45d25]"}`}
                         >
                           {unloadReady
-                            ? `卸土点统一容差 ${unload?.unloadGeofenceMeters} 米 · 最短 ${unload?.minimumTransitMinutes} 分钟`
+                            ? `卸土点统一容差 ${unload?.unloadGeofenceMeters} 米（${formatQuantity(Number(unload?.unloadGeofenceMeters ?? 0) / 1000)} 公里） · 最短 ${unload?.minimumTransitMinutes} 分钟`
                             : "卸土详细地址尚未完成地图定位校验：请先补录详细地址"}
                         </p>
                       </div>
@@ -783,12 +872,41 @@ export function TransportRouteConfigurationEditor({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>预设公里数</Label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label>装卸运距（公里）</Label>
+                    {pairDistanceQuery.data?.resolved &&
+                    pairDistanceQuery.data.recommendedDistanceKm ? (
+                      <button
+                        type="button"
+                        className="rounded bg-[#e8f5f2] px-2 py-0.5 text-[0.6875rem] font-medium text-[#245e56] hover:bg-[#d6ede8]"
+                        onClick={() =>
+                          setRouteDraft(current =>
+                            current
+                              ? {
+                                  ...current,
+                                  distanceKm: String(
+                                    pairDistanceQuery.data!
+                                      .recommendedDistanceKm
+                                  ),
+                                }
+                              : current
+                          )
+                        }
+                      >
+                        填入测算{" "}
+                        {formatQuantity(
+                          pairDistanceQuery.data.recommendedDistanceKm
+                        )}{" "}
+                        公里
+                      </button>
+                    ) : null}
+                  </div>
                   <Input
                     className="mt-1"
                     type="number"
                     min="0.001"
-                    step="0.001"
+                    step="0.1"
+                    placeholder="单位：公里，如 2.5"
                     value={routeDraft.distanceKm}
                     onChange={event =>
                       setRouteDraft(current =>
@@ -798,9 +916,17 @@ export function TransportRouteConfigurationEditor({
                       )
                     }
                   />
+                  {pairDistanceQuery.data?.resolved ? (
+                    <p className="mt-1 text-[0.6875rem] text-[#5a766f]">
+                      装卸点坐标参考：
+                      {pairDistanceQuery.data.drivingDistanceKm !== null
+                        ? `驾车约 ${formatQuantity(pairDistanceQuery.data.drivingDistanceKm)} 公里（直线 ${formatQuantity(pairDistanceQuery.data.straightDistanceKm)} 公里）`
+                        : `直线约 ${formatQuantity(pairDistanceQuery.data.straightDistanceKm)} 公里（可按实际施工便道里程调整）`}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
-                  <Label>有效运价</Label>
+                  <Label>有效阶梯运价（统一公里计价）</Label>
                   <Select
                     value={routeDraft.freightRuleId}
                     onValueChange={value =>
@@ -819,15 +945,50 @@ export function TransportRouteConfigurationEditor({
                             rule.status === "active" ||
                             String(rule.id) === routeDraft.freightRuleId
                         )
-                        .map(rule => (
-                          <SelectItem key={rule.id} value={String(rule.id)}>
-                            #{rule.id} · ¥{rule.basePricePerUnit}/方
-                          </SelectItem>
-                        ))}
+                        .map(rule => {
+                          const stepKm =
+                            "stepDistanceKm" in rule &&
+                            typeof rule.stepDistanceKm === "number"
+                              ? rule.stepDistanceKm
+                              : freightStepMetersToKm(rule.stepMeters);
+                          const unitLabel =
+                            ROUTE_UNIT_SHORT_LABEL[rule.settlementUnit] ?? "方";
+                          return (
+                            <SelectItem key={rule.id} value={String(rule.id)}>
+                              #{rule.id} {rule.materialName || "通用"} ·{" "}
+                              {formatQuantity(rule.startDistanceKm)} 公里起步 ¥
+                              {formatAmount(rule.basePricePerUnit)}/{unitLabel}
+                              ，每增 {formatQuantity(stepKm)} 公里 +¥
+                              {formatAmount(rule.stepIncreasePerUnit)}/
+                              {unitLabel}
+                            </SelectItem>
+                          );
+                        })}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
+              {routePricingPreview ? (
+                <div className="rounded-xl border border-[#cde2dd] bg-[#f3faf8] p-3 text-xs text-[#245e56]">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <Calculator className="h-3.5 w-3.5" />
+                    本路线执行单价自动核算：¥
+                    {formatAmount(routePricingPreview.unitPrice)} /{" "}
+                    {routePricingPreview.unitLabel}
+                  </p>
+                  <p className="mt-1 leading-5 text-[#426c64]">
+                    装土点 → 卸土点运距{" "}
+                    {formatQuantity(routePricingPreview.distanceKm)} 公里：起步{" "}
+                    {formatQuantity(routePricingPreview.startDistanceKm)} 公里内
+                    ¥{formatAmount(routePricingPreview.basePricePerUnit)}/
+                    {routePricingPreview.unitLabel}
+                    {routePricingPreview.billableSteps > 0
+                      ? `；超出 ${formatQuantity(routePricingPreview.excessDistanceKm)} 公里，按每 ${formatQuantity(routePricingPreview.stepDistanceKm)} 公里向上进档计 ${routePricingPreview.billableSteps} 档 × ¥${formatAmount(routePricingPreview.stepIncreasePerUnit)} = 加价 ¥${formatAmount(routePricingPreview.extraPricePerUnit)}/${routePricingPreview.unitLabel}`
+                      : "；未超出起步里程，不加收递增运价"}
+                    。
+                  </p>
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2">
                   <input

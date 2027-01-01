@@ -547,8 +547,7 @@ export default function TransportVehicleSettlementManager({
                       <TableCell>{date}</TableCell>
                       <TableCell>{row.tripCount}</TableCell>
                       <TableCell>
-                        {formatQuantity(row.totalVolumeCubicMeters)}{" "}
-                        m³
+                        {formatQuantity(row.totalVolumeCubicMeters)} 方
                       </TableCell>
                       <TableCell>¥{money(row.grossFreightAmount)}</TableCell>
                       <TableCell>¥{money(row.fuelDeductionAmount)}</TableCell>

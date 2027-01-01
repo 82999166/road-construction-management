@@ -1922,10 +1922,10 @@ export const adminRouter = router({
               };
             })
           );
-          const today = new Date().toISOString().slice(0, 10);
-          const expiringCutoff = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-            .toISOString()
-            .slice(0, 10);
+          const today = chinaBusinessDate(new Date());
+          const expiringCutoff = chinaBusinessDate(
+            new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          );
           const activePolicies = policies.filter(
             policy => policy.status === "active"
           );

@@ -37,7 +37,7 @@ const open = async () => { await act(async () => { tree = create(<Directory />);
 it("八栏真实受控切换改变渲染内容并展示真实历史ID、前后值及北京时间秒", async () => {
   await open();
   for (const [tab, expected] of [["基础资料", "人员照片"], ["岗位归属", "岗位 ID 404（字典不可用）"], ["薪资", "薪资版本历史"], ["考勤", "考勤 ID 51"], ["工资结算", "工资 ID 101"], ["车辆机械", "事件 #3"], ["证照保险", "上传受控附件"], ["收款变更", "OLD-CARD → 已清空"]]) { await click(tab); expect(text(tree.root)).toContain(expected); }
-  const content = text(tree.root); expect(content).toContain("2026-10-02 09:02:03（北京时间）"); expect(content).toContain("旧授权历史字符串"); expect(content).toContain("projectId: 1 → projectId: 2"); expect(content).not.toContain("[object Object]");
+  const content = text(tree.root); expect(content).toContain("2026年10月02日 09:02:03（北京时间）"); expect(content).toContain("旧授权历史字符串"); expect(content).toContain("projectId: 1 → projectId: 2"); expect(content).not.toContain("[object Object]");
   await click("岗位归属"); expect(text(tree.root)).toContain("主岗：主岗 · 岗位 ID 21；兼任：兼岗 · 岗位 ID 22"); expect(text(tree.root)).toContain("项目 ID 99（字典不可用）"); expect(text(tree.root)).toContain("施工队 ID 88（字典不可用）");
   await click("车辆机械"); const rows = tree.root.findAllByType("tr").map(text); expect(rows.findIndex(r => r.includes("事件 #3"))).toBeLessThan(rows.findIndex(r => r.includes("事件 #2")));
 });

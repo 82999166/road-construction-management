@@ -1,3 +1,5 @@
+import { formatChinaDate } from "@/lib/businessTime";
+
 export type ConstructionSmartField =
   | "workArea"
   | "workContent"
@@ -39,14 +41,7 @@ export function constructionPreviewValue(
 }
 
 export function constructionHistoryDate(value: Date | string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "日期未知"
-    : date.toLocaleDateString("zh-CN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      });
+  return formatChinaDate(value, "日期未知");
 }
 
 /** 输入时联想只使用最后一个非空行的末100字，不将8000字正文当查询发送。 */

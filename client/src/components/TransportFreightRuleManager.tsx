@@ -28,12 +28,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toDeviceDateInput } from "@/lib/businessTime";
+import { formatChinaDate, toChinaDateInput } from "@/lib/businessTime";
 import { trpc } from "@/lib/trpc";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
+import {
+  DEFAULT_FREIGHT_STEP_DISTANCE_KM,
+  describeTieredFreightPricing,
+  freightStepKmToMeters,
+  freightStepMetersToKm,
+} from "@shared/domain";
 import { formatAmount, formatQuantity } from "@shared/numberFormat";
-import { Pencil, Plus, Settings2 } from "lucide-react";
-import { useState } from "react";
+import { Calculator, Pencil, Plus, Settings2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 type FreightRuleDraft = {
@@ -42,7 +48,7 @@ type FreightRuleDraft = {
   settlementUnit: "cubic_meter" | "ton" | "trip";
   startDistanceKm: string;
   basePricePerUnit: string;
-  stepMeters: string;
+  stepDistanceKm: string;
   stepIncreasePerUnit: string;
   effectiveFrom: string;
   effectiveTo: string;
@@ -53,10 +59,24 @@ const SETTLEMENT_UNIT_LABEL: Record<
   FreightRuleDraft["settlementUnit"],
   string
 > = {
-  cubic_meter: "立方米",
+  cubic_meter: "方",
   ton: "吨",
   trip: "趟",
 };
+
+const SETTLEMENT_UNIT_SHORT_LABEL: Record<
+  FreightRuleDraft["settlementUnit"],
+  string
+> = {
+  cubic_meter: "方",
+  ton: "吨",
+  trip: "趟",
+};
+
+function toDateInputValue(value: Date | string | null | undefined): string {
+  if (!value) return "";
+  return toChinaDateInput(value);
+}
 
 function createEmptyFreightRuleDraft(): FreightRuleDraft {
   return {
@@ -65,9 +85,9 @@ function createEmptyFreightRuleDraft(): FreightRuleDraft {
     settlementUnit: "cubic_meter",
     startDistanceKm: "1",
     basePricePerUnit: "",
-    stepMeters: "500",
+    stepDistanceKm: String(DEFAULT_FREIGHT_STEP_DISTANCE_KM),
     stepIncreasePerUnit: "0",
-    effectiveFrom: toDeviceDateInput(),
+    effectiveFrom: toChinaDateInput(),
     effectiveTo: "",
     status: "active",
   };
@@ -79,7 +99,7 @@ function formatMoney(value: unknown) {
 
 /**
  * PC 运输管理的合同运价唯一维护入口。
- * 路线配置只消费已生效运价；价格本身在本组件中独立维护，避免在路线表单中隐藏入口。
+ * 路线配置只消费已生效运价；起步里程与递增步长统一以公里为单位（默认每增加 0.5 公里加价）。
  */
 export function TransportFreightRuleManager({
   projectId,
@@ -121,44 +141,97 @@ export function TransportFreightRuleManager({
       ),
   });
 
+  const sampleTiers = useMemo(() => {
+    if (!draft) return [];
+    const startKm = Number(draft.startDistanceKm);
+    const basePrice = Number(draft.basePricePerUnit);
+    const stepKm = Number(draft.stepDistanceKm);
+    const stepIncrease = Number(draft.stepIncreasePerUnit);
+    if (
+      !Number.isFinite(startKm) ||
+      startKm < 0 ||
+      !Number.isFinite(basePrice) ||
+      basePrice < 0 ||
+      !Number.isFinite(stepKm) ||
+      stepKm <= 0 ||
+      !Number.isFinite(stepIncrease) ||
+      stepIncrease < 0
+    ) {
+      return [];
+    }
+    return [0, 1, 2, 3].map(stepIndex => {
+      const sampleDistanceKm =
+        stepIndex === 0
+          ? startKm
+          : Math.round((startKm + stepIndex * stepKm) * 1000) / 1000;
+      const prevDistanceKm =
+        stepIndex === 0
+          ? 0
+          : Math.round((startKm + (stepIndex - 1) * stepKm) * 1000) / 1000;
+      const pricing = describeTieredFreightPricing({
+        distanceKm: sampleDistanceKm,
+        startDistanceKm: startKm,
+        basePricePerUnit: basePrice,
+        stepDistanceKm: stepKm,
+        stepIncreasePerUnit: stepIncrease,
+      });
+      return {
+        stepIndex,
+        rangeLabel:
+          stepIndex === 0
+            ? `≤ ${formatQuantity(startKm)} 公里`
+            : `${formatQuantity(prevDistanceKm)}～${formatQuantity(sampleDistanceKm)} 公里`,
+        unitPrice: pricing.unitPrice,
+      };
+    });
+  }, [draft]);
+
   if (!projectId) return null;
 
   const openNewRule = () => setDraft(createEmptyFreightRuleDraft());
   const openRuleEditor = (
     rule: NonNullable<typeof freightRules.data>[number]
-  ) =>
+  ) => {
+    const stepKm =
+      "stepDistanceKm" in rule && typeof rule.stepDistanceKm === "number"
+        ? rule.stepDistanceKm
+        : freightStepMetersToKm(rule.stepMeters);
     setDraft({
       id: rule.id,
       materialName: rule.materialName ?? "",
       settlementUnit: rule.settlementUnit,
-      startDistanceKm: String(rule.startDistanceKm),
+      startDistanceKm: String(Number(rule.startDistanceKm)),
       basePricePerUnit: String(rule.basePricePerUnit),
-      stepMeters: String(rule.stepMeters),
+      stepDistanceKm: String(stepKm),
       stepIncreasePerUnit: String(rule.stepIncreasePerUnit),
-      effectiveFrom: String(rule.effectiveFrom).slice(0, 10),
-      effectiveTo: rule.effectiveTo
-        ? String(rule.effectiveTo).slice(0, 10)
-        : "",
+      effectiveFrom: toDateInputValue(rule.effectiveFrom) || toChinaDateInput(),
+      effectiveTo: toDateInputValue(rule.effectiveTo),
       status: rule.status,
     });
+  };
 
   const persistRule = () => {
     if (!draft) return;
     const startDistanceKm = Number(draft.startDistanceKm);
     const basePricePerUnit = Number(draft.basePricePerUnit);
-    const stepMeters = Number(draft.stepMeters);
+    const stepDistanceKm = Number(draft.stepDistanceKm);
     const stepIncreasePerUnit = Number(draft.stepIncreasePerUnit);
     if (!Number.isFinite(startDistanceKm) || startDistanceKm < 0)
-      return toast.error("起步里程必须为不小于 0 的数字");
-    if (!Number.isFinite(basePricePerUnit) || basePricePerUnit < 0)
+      return toast.error("起步里程必须为不小于 0 的数字（公里）");
+    if (
+      draft.basePricePerUnit.trim() === "" ||
+      !Number.isFinite(basePricePerUnit) ||
+      basePricePerUnit < 0
+    )
       return toast.error("请填写有效基础单价");
-    if (!Number.isInteger(stepMeters) || stepMeters < 1)
-      return toast.error("递增步长必须为不小于 1 的整数（米）");
+    if (!Number.isFinite(stepDistanceKm) || stepDistanceKm < 0.001)
+      return toast.error("递增里程步长必须不小于 0.001 公里（默认 0.5 公里）");
     if (!Number.isFinite(stepIncreasePerUnit) || stepIncreasePerUnit < 0)
       return toast.error("每步增价不能小于 0");
     if (!draft.effectiveFrom) return toast.error("请选择运价生效日期");
     if (draft.effectiveTo && draft.effectiveTo < draft.effectiveFrom)
       return toast.error("截止日期不能早于生效日期");
+    const stepMeters = freightStepKmToMeters(stepDistanceKm);
     saveRule.mutate({
       id: draft.id ?? undefined,
       projectId,
@@ -166,6 +239,7 @@ export function TransportFreightRuleManager({
       settlementUnit: draft.settlementUnit,
       startDistanceKm,
       basePricePerUnit,
+      stepDistanceKm,
       stepMeters,
       stepIncreasePerUnit,
       effectiveFrom: draft.effectiveFrom,
@@ -179,11 +253,11 @@ export function TransportFreightRuleManager({
       <CardHeader className="flex flex-wrap items-start justify-between gap-3 space-y-0">
         <div>
           <p className="text-xs font-semibold tracking-[0.12em] text-[#32665d]">
-            运输合同计价 · 跨端共享
+            运输合同计价 · 统一公里口径
           </p>
           <CardTitle className="mt-1 text-base">阶梯运价设置</CardTitle>
           <CardDescription className="mt-1 max-w-3xl">
-            维护项目运输的起步里程、结算单位、基础单价、递增步长和生效区间。已生成的运单保留当时运价快照，不会被后续修改改写。
+            统一以公里为单位维护起步里程与递增步长（默认每增加 0.5 公里按方加价）。已生成的运单保留当时运价快照，不会被后续修改改写。
           </CardDescription>
         </div>
         <Button
@@ -207,54 +281,64 @@ export function TransportFreightRuleManager({
           </p>
         ) : freightRules.data?.length ? (
           <div className="grid gap-3 lg:grid-cols-2">
-            {freightRules.data.map(rule => (
-              <div
-                key={rule.id}
-                className="rounded-xl border border-slate-200 bg-white p-3"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-800">
-                      {rule.materialName || "通用运输"}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {SETTLEMENT_UNIT_LABEL[rule.settlementUnit]}结算 ·{" "}
-                      {String(rule.effectiveFrom).slice(0, 10)} 起
-                      {rule.effectiveTo
-                        ? ` · 至 ${String(rule.effectiveTo).slice(0, 10)}`
-                        : ""}
-                    </p>
-                    <p className="mt-1 text-xs text-[#32665d]">
-                      {formatQuantity(rule.startDistanceKm)} km 起步 ·{" "}
-                      {formatMoney(rule.basePricePerUnit)}/
-                      {SETTLEMENT_UNIT_LABEL[rule.settlementUnit]} · 每{" "}
-                      {rule.stepMeters} m 增{" "}
-                      {formatMoney(rule.stepIncreasePerUnit)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[0.625rem] ${rule.status === "active" ? "bg-emerald-50 text-emerald-700" : rule.status === "draft" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
-                    >
-                      {rule.status === "active"
-                        ? "生效"
-                        : rule.status === "draft"
-                          ? "草稿"
-                          : "已停用"}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!canManage}
-                      onClick={() => openRuleEditor(rule)}
-                    >
-                      <Pencil className="mr-1 h-3.5 w-3.5" />
-                      编辑
-                    </Button>
+            {freightRules.data.map(rule => {
+              const stepKm =
+                "stepDistanceKm" in rule &&
+                typeof rule.stepDistanceKm === "number"
+                  ? rule.stepDistanceKm
+                  : freightStepMetersToKm(rule.stepMeters);
+              const shortUnit = SETTLEMENT_UNIT_SHORT_LABEL[rule.settlementUnit];
+              const effectiveFromText = formatChinaDate(
+                rule.effectiveFrom,
+                "—"
+              );
+              const effectiveToText = formatChinaDate(rule.effectiveTo, "");
+              return (
+                <div
+                  key={rule.id}
+                  className="rounded-xl border border-slate-200 bg-white p-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-800">
+                        {rule.materialName || "通用运输"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        按{SETTLEMENT_UNIT_LABEL[rule.settlementUnit]}结算 ·{" "}
+                        {effectiveFromText} 起
+                        {effectiveToText ? ` · 至 ${effectiveToText}` : ""}
+                      </p>
+                      <p className="mt-1 text-xs font-medium text-[#32665d]">
+                        {formatQuantity(rule.startDistanceKm)} 公里起步{" "}
+                        {formatMoney(rule.basePricePerUnit)}/{shortUnit} · 每增加{" "}
+                        {formatQuantity(stepKm)} 公里加{" "}
+                        {formatMoney(rule.stepIncreasePerUnit)}/{shortUnit}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[0.625rem] ${rule.status === "active" ? "bg-emerald-50 text-emerald-700" : rule.status === "draft" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
+                      >
+                        {rule.status === "active"
+                          ? "生效"
+                          : rule.status === "draft"
+                            ? "草稿"
+                            : "已停用"}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!canManage}
+                        onClick={() => openRuleEditor(rule)}
+                      >
+                        <Pencil className="mr-1 h-3.5 w-3.5" />
+                        编辑
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-center">
@@ -291,7 +375,7 @@ export function TransportFreightRuleManager({
               {draft?.id ? "编辑阶梯运价" : "新增阶梯运价"}
             </DialogTitle>
             <DialogDescription>
-              保存后仅影响后续新建运单；历史运单的运价快照和结算金额保持不变。
+              距离统一以公里计算；保存后仅影响后续新建运单；历史运单的运价快照和结算金额保持不变。
             </DialogDescription>
           </DialogHeader>
           {draft ? (
@@ -332,7 +416,7 @@ export function TransportFreightRuleManager({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="cubic_meter">立方米</SelectItem>
+                      <SelectItem value="cubic_meter">方</SelectItem>
                       <SelectItem value="ton">吨</SelectItem>
                       <SelectItem value="trip">趟</SelectItem>
                     </SelectContent>
@@ -341,12 +425,13 @@ export function TransportFreightRuleManager({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>起步里程（km）</Label>
+                  <Label>起步里程（公里）</Label>
                   <Input
                     className="mt-1"
                     type="number"
                     min="0"
-                    step="0.001"
+                    step="0.1"
+                    placeholder="如：0.5 或 1"
                     value={draft.startDistanceKm}
                     onChange={event =>
                       setDraft(current =>
@@ -359,14 +444,15 @@ export function TransportFreightRuleManager({
                 </div>
                 <div>
                   <Label>
-                    基础单价（元 / {SETTLEMENT_UNIT_LABEL[draft.settlementUnit]}
-                    ）
+                    起步基础单价（元 /{" "}
+                    {SETTLEMENT_UNIT_LABEL[draft.settlementUnit]}）
                   </Label>
                   <Input
                     className="mt-1"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="如：2.00"
                     value={draft.basePricePerUnit}
                     onChange={event =>
                       setDraft(current =>
@@ -380,17 +466,48 @@ export function TransportFreightRuleManager({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>递增步长（米）</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>递增里程步长（公里）</Label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className={`rounded px-1.5 py-0.5 text-[0.6875rem] ${Number(draft.stepDistanceKm) === 0.5 ? "bg-[#2d6f67] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                        onClick={() =>
+                          setDraft(current =>
+                            current
+                              ? { ...current, stepDistanceKm: "0.5" }
+                              : current
+                          )
+                        }
+                      >
+                        0.5 公里（默认）
+                      </button>
+                      <button
+                        type="button"
+                        className={`rounded px-1.5 py-0.5 text-[0.6875rem] ${Number(draft.stepDistanceKm) === 1 ? "bg-[#2d6f67] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                        onClick={() =>
+                          setDraft(current =>
+                            current
+                              ? { ...current, stepDistanceKm: "1" }
+                              : current
+                          )
+                        }
+                      >
+                        1 公里
+                      </button>
+                    </div>
+                  </div>
                   <Input
                     className="mt-1"
                     type="number"
-                    min="1"
-                    step="1"
-                    value={draft.stepMeters}
+                    min="0.001"
+                    step="0.1"
+                    placeholder="默认 0.5（即每增加 0.5 公里）"
+                    value={draft.stepDistanceKm}
                     onChange={event =>
                       setDraft(current =>
                         current
-                          ? { ...current, stepMeters: event.target.value }
+                          ? { ...current, stepDistanceKm: event.target.value }
                           : current
                       )
                     }
@@ -398,14 +515,15 @@ export function TransportFreightRuleManager({
                 </div>
                 <div>
                   <Label>
-                    每步增价（元 / {SETTLEMENT_UNIT_LABEL[draft.settlementUnit]}
-                    ）
+                    每增加 {draft.stepDistanceKm || "0.5"} 公里加价（元 /{" "}
+                    {SETTLEMENT_UNIT_LABEL[draft.settlementUnit]}）
                   </Label>
                   <Input
                     className="mt-1"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="如：0.40"
                     value={draft.stepIncreasePerUnit}
                     onChange={event =>
                       setDraft(current =>
@@ -420,6 +538,31 @@ export function TransportFreightRuleManager({
                   />
                 </div>
               </div>
+
+              {sampleTiers.length ? (
+                <div className="rounded-xl border border-[#cde2dd] bg-[#f3faf8] p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#245e56]">
+                    <Calculator className="h-3.5 w-3.5" />
+                    阶梯单价自动预览（超出起步里程按每{" "}
+                    {formatQuantity(Number(draft.stepDistanceKm))} 公里向上进档）
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {sampleTiers.map(tier => (
+                      <div
+                        key={tier.stepIndex}
+                        className="rounded-lg border border-[#dcece8] bg-white px-2.5 py-2 text-xs"
+                      >
+                        <p className="text-slate-500">{tier.rangeLabel}</p>
+                        <p className="mt-0.5 font-semibold text-[#1f534c]">
+                          {formatMoney(tier.unitPrice)} /{" "}
+                          {SETTLEMENT_UNIT_SHORT_LABEL[draft.settlementUnit]}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <Label>生效日期</Label>

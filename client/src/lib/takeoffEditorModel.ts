@@ -1,12 +1,32 @@
-import { toDeviceDateInput } from "@/lib/businessTime";
+import { toChinaDateInput } from "@/lib/businessTime";
 import type { FormulaParams, TakeoffMethodCode } from "@shared/measurementTakeoffCalculator";
 
 export const TAKEOFF_UNITS = [
-  { value: "m3", label: "立方米（m³）" }, { value: "m2", label: "平方米（m²）" },
-  { value: "m", label: "米（m）" }, { value: "t", label: "吨（t）" },
+  { value: "m3", label: "方" }, { value: "m2", label: "平方米" },
+  { value: "m", label: "米" }, { value: "t", label: "吨" },
   { value: "piece", label: "件" }, { value: "set", label: "套" }, { value: "other", label: "其他" },
 ] as const;
 export type TakeoffUnit = (typeof TAKEOFF_UNITS)[number]["value"];
+const TAKEOFF_UNIT_DISPLAY_MAP: Record<string, string> = {
+  m3: "方",
+  cubic_meter: "方",
+  "m³": "方",
+  立方米: "方",
+  m2: "平方米",
+  "m²": "平方米",
+  m: "米",
+  km: "公里",
+  千米: "公里",
+  t: "吨",
+  ton: "吨",
+  piece: "件",
+  set: "套",
+  other: "其他",
+};
+export function formatTakeoffUnit(unit: string | null | undefined): string {
+  if (!unit) return "—";
+  return TAKEOFF_UNIT_DISPLAY_MAP[unit] ?? unit;
+}
 export const TAKEOFF_MATERIAL_SOURCES = [
   { value: "self_purchase", label: "自购" },
   { value: "project_supplied", label: "项目部提供" },
@@ -52,14 +72,14 @@ export type TakeoffSaveInput = {
 };
 export function emptyTakeoffDraft(): TakeoffDraft {
   return { measurementClaimId: "", workItem: "", workLocation: "", unit: "m3", quantity: "", unitPrice: "",
-    takeoffDate: toDeviceDateInput(new Date()), workDescription: "", measurementBasis: "", measurementRows: [],
+    takeoffDate: toChinaDateInput(new Date()), workDescription: "", measurementBasis: "", measurementRows: [],
     materialCostSource: "self_purchase", materialCost: "" };
 }
 export function draftFromDetail(detail: TakeoffDetail): TakeoffDraft {
   const r = detail.record;
   return { measurementClaimId: r.measurementClaimId ? String(r.measurementClaimId) : "", workItem: r.workItem,
     workLocation: r.workLocation, unit: r.unit, quantity: String(r.quantity), unitPrice: String(r.unitPrice),
-    takeoffDate: toDeviceDateInput(r.takeoffDate), workDescription: r.workDescription,
+    takeoffDate: toChinaDateInput(r.takeoffDate), workDescription: r.workDescription,
     measurementBasis: r.measurementBasis, measurementRows: r.measurementRows,
     materialCostSource: r.materialCostSource ?? null, materialCost: r.materialCost == null ? "" : String(r.materialCost) };
 }

@@ -316,15 +316,40 @@ export function calculateTheoreticalVolume(
   return Math.round(lengthMeters * widthMeters * heightMeters * loadFactor * 1000) / 1000;
 }
 
+/** 运输阶梯运价默认递增步长：0.5 公里（即每增加 0.5 公里递增一档）。 */
+export const DEFAULT_FREIGHT_STEP_DISTANCE_KM = 0.5;
+
+/** 将数据库存储的步长（整数米）转换为统一的公里（保留至多 3 位小数）。 */
+export function freightStepMetersToKm(stepMeters: number | string | null | undefined): number {
+  const numeric = Number(stepMeters);
+  if (!Number.isFinite(numeric) || numeric <= 0) return DEFAULT_FREIGHT_STEP_DISTANCE_KM;
+  return Math.round(numeric) / 1000;
+}
+
+/** 将业务端填写的递增步长（公里）精确换算为数据库整数米（精度 0.001 公里 = 1 米）。 */
+export function freightStepKmToMeters(stepDistanceKm: number | string): number {
+  const numeric = Number(stepDistanceKm);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    throw new ConstructionDomainError("INVALID_PARAMETER", "递增里程步长必须大于 0 公里");
+  }
+  const meters = Math.round((numeric + Number.EPSILON) * 1000);
+  if (meters < 1) {
+    throw new ConstructionDomainError("INVALID_PARAMETER", "递增里程步长最小为 0.001 公里");
+  }
+  return meters;
+}
+
 /**
- * 按“起步里程 + 每增加 500 米递增”规则计算单趟运费。
- * 增距档次按向上取整处理，例如超出起步里程 1 米即进入第一档，避免出现未计价区间。
+ * 按“起步里程（公里）+ 每增加固定公里步长（默认 0.5 公里）递增单价”规则计算单趟运费。
+ * 统一以 0.001 公里（整数米）刻度消除 IEEE 754 浮点数相减误差（如 1.7 - 0.2 = 1.5000000000000002 公里误多算一档），
+ * 增距档次按向上取整处理，超出起步里程即进入对应递增档次。
  */
 export function calculateTieredFreightAmount(params: {
   actualDistanceKm: number;
   startDistanceKm: number;
   basePricePerUnit: number;
-  stepMeters: number;
+  stepDistanceKm?: number;
+  stepMeters?: number;
   stepIncreasePerUnit: number;
   settlementQuantity: number;
 }): { billableSteps: number; unitPrice: number; totalAmount: number } {
@@ -332,25 +357,86 @@ export function calculateTieredFreightAmount(params: {
     actualDistanceKm,
     startDistanceKm,
     basePricePerUnit,
+    stepDistanceKm,
     stepMeters,
     stepIncreasePerUnit,
     settlementQuantity,
   } = params;
 
-  if (actualDistanceKm < 0 || startDistanceKm < 0 || basePricePerUnit < 0 || settlementQuantity < 0) {
+  if (
+    actualDistanceKm < 0 ||
+    startDistanceKm < 0 ||
+    basePricePerUnit < 0 ||
+    stepIncreasePerUnit < 0 ||
+    settlementQuantity < 0
+  ) {
     throw new ConstructionDomainError("INVALID_PARAMETER", "运价计算参数不能为负数");
   }
-  if (stepMeters <= 0) {
-    throw new ConstructionDomainError("INVALID_PARAMETER", "递增里程单位必须大于 0 米");
+
+  let resolvedStepMeters: number;
+  if (stepDistanceKm !== undefined) {
+    resolvedStepMeters = freightStepKmToMeters(stepDistanceKm);
+  } else {
+    if (stepMeters === undefined || !Number.isFinite(stepMeters) || stepMeters <= 0) {
+      throw new ConstructionDomainError("INVALID_PARAMETER", "递增里程单位必须大于 0 米");
+    }
+    resolvedStepMeters = Math.round(stepMeters);
   }
 
-  const excessMeters = Math.max(0, (actualDistanceKm - startDistanceKm) * 1000);
-  const billableSteps = excessMeters === 0 ? 0 : Math.ceil(excessMeters / stepMeters);
+  const actualMeters = Math.round((actualDistanceKm + Number.EPSILON) * 1000);
+  const startMeters = Math.round((startDistanceKm + Number.EPSILON) * 1000);
+  const excessMeters = Math.max(0, actualMeters - startMeters);
+  const billableSteps = excessMeters === 0 ? 0 : Math.ceil(excessMeters / resolvedStepMeters);
   const unitPrice = roundMoney(basePricePerUnit + billableSteps * stepIncreasePerUnit);
   return {
     billableSteps,
     unitPrice,
     totalAmount: roundMoney(unitPrice * settlementQuantity),
+  };
+}
+
+/**
+ * 计算装土点至卸土点指定公里运距下的单方/单位运价构成明细，供路线配置与运价弹窗实时核对。
+ */
+export function describeTieredFreightPricing(params: {
+  distanceKm: number;
+  startDistanceKm: number;
+  basePricePerUnit: number;
+  stepDistanceKm?: number;
+  stepMeters?: number;
+  stepIncreasePerUnit: number;
+}): {
+  distanceKm: number;
+  startDistanceKm: number;
+  stepDistanceKm: number;
+  excessDistanceKm: number;
+  billableSteps: number;
+  extraPricePerUnit: number;
+  unitPrice: number;
+} {
+  const resolvedStepMeters =
+    params.stepDistanceKm !== undefined
+      ? freightStepKmToMeters(params.stepDistanceKm)
+      : Math.max(1, Math.round(Number(params.stepMeters) || 500));
+  const actualMeters = Math.max(0, Math.round((params.distanceKm + Number.EPSILON) * 1000));
+  const startMeters = Math.max(0, Math.round((params.startDistanceKm + Number.EPSILON) * 1000));
+  const excessMeters = Math.max(0, actualMeters - startMeters);
+  const tier = calculateTieredFreightAmount({
+    actualDistanceKm: actualMeters / 1000,
+    startDistanceKm: startMeters / 1000,
+    basePricePerUnit: params.basePricePerUnit,
+    stepMeters: resolvedStepMeters,
+    stepIncreasePerUnit: params.stepIncreasePerUnit,
+    settlementQuantity: 1,
+  });
+  return {
+    distanceKm: actualMeters / 1000,
+    startDistanceKm: startMeters / 1000,
+    stepDistanceKm: resolvedStepMeters / 1000,
+    excessDistanceKm: excessMeters / 1000,
+    billableSteps: tier.billableSteps,
+    extraPricePerUnit: roundMoney(tier.billableSteps * params.stepIncreasePerUnit),
+    unitPrice: tier.unitPrice,
   };
 }
 

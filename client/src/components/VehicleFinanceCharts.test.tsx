@@ -54,7 +54,7 @@ describe("车辆设备详情费用图表", () => {
     expect(html).toContain("油耗 · 登记指标");
     expect(html).toContain("利润 · 收入与成本");
     expect(html).toContain("本期加油 120.00 升 · 油费 ¥900.00 · 占已核定运费 18.00%");
-    expect(html).toContain("本期登记里程 400.00 公里 · 登记油耗 30.00 L/100km");
+    expect(html).toContain("本期登记里程 400.00 公里 · 登记油耗 30.00 升/百公里");
     expect(html).toContain("经营差额 ¥3,500.00");
     expect(html).toContain("不代表公司净利润");
   });

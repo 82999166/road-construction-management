@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
+import { formatChinaDateTime } from "@/lib/businessTime";
 
 export type FullBackupHistoryEntry = {
   id: number;
@@ -10,13 +11,7 @@ export type FullBackupHistoryEntry = {
 };
 
 function displayTime(value: Date | string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "时间待确认"
-    : date.toLocaleString("zh-CN", {
-        timeZone: "Asia/Shanghai",
-        hour12: false,
-      });
+  return formatChinaDateTime(value, "时间待确认");
 }
 
 export default function FullDatabaseBackupHistory({

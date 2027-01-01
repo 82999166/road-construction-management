@@ -3,7 +3,8 @@ import { formatAmount } from "@shared/numberFormat";
 import {
   formatChinaDate,
   formatChinaDateTime,
-  formatChinaTime,
+  toChinaDateInput,
+  toChinaDateTimeInput,
 } from "@/lib/businessTime";
 
 export const VEHICLE_MANAGEMENT_TABS = [
@@ -166,13 +167,15 @@ export function vehicleDateReminder(
   today: string
 ) {
   if (!dueOn) return "日期未配置";
-  const due = vehicleDate(dueOn);
-  const delta = (Date.parse(due) - Date.parse(today)) / 86400000;
+  const due = toChinaDateInput(dueOn);
+  const baseToday = toChinaDateInput(today) || today;
+  if (!due || !baseToday) return "日期未知";
+  const delta = (Date.parse(`${due}T00:00:00Z`) - Date.parse(`${baseToday}T00:00:00Z`)) / 86400000;
   if (!Number.isFinite(delta)) return "日期未知";
   return delta < 0
     ? "已到期"
     : delta <= 30
-      ? `距到期${delta}天`
+      ? `距到期${Math.round(delta)}天`
       : "未到日期条件";
 }
 export function vehicleMileageReminder(
@@ -269,6 +272,5 @@ export function filterVehicleRows<T extends FilterableVehicle>(
 export function vehicleDateTimeInput(
   value: Date | string | number = new Date()
 ) {
-  const day = formatChinaDate(value, "");
-  return day ? `${day}T${formatChinaTime(value, "")}` : "";
+  return toChinaDateTimeInput(value);
 }

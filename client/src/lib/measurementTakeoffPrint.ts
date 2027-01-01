@@ -1,4 +1,5 @@
 import { escapePrintHtml, openA4PrintDocument } from "./a4Print";
+import { formatChinaDate, formatChinaDateTime } from "./businessTime";
 
 type CachedPhoto = { promise: Promise<Blob>; blobUrl?: string };
 const photoCache = new Map<string, CachedPhoto>();
@@ -121,7 +122,7 @@ const STATUS_LABELS: Record<string, string> = {
   void: "已作废",
 };
 const UNIT_LABELS: Record<string, string> = {
-  m3: "m³", m2: "m²", m: "m", t: "t", piece: "件", set: "套", other: "其他",
+  m3: "方", m2: "平方米", m: "米", t: "吨", piece: "件", set: "套", other: "其他",
 };
 const MATERIAL_SOURCE_LABELS: Record<string, string> = { self_purchase: "自购", project_supplied: "项目部提供" };
 
@@ -161,11 +162,12 @@ function text(value: unknown, empty = "未填写"): string {
 
 function dateText(value: Date | string | null | undefined, dateOnly = false): string {
   if (value == null || value === "") return HISTORICAL;
-  if (!(value instanceof Date)) return value; // 保留原字符串及其时区，不截断历史文本。
-  if (!Number.isFinite(value.getTime())) return "日期格式异常";
-  return dateOnly
-    ? value.toISOString().split("T")[0]
-    : value.toISOString().replace("T", " ").replace("Z", " UTC");
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) return "日期格式异常";
+    return dateOnly ? formatChinaDate(value) : formatChinaDateTime(value);
+  }
+  const formatted = dateOnly ? formatChinaDate(value, "") : formatChinaDateTime(value, "");
+  return formatted || value; // 标准日期时间统一转为北京时间中文格式；含补充说明的历史原文保留不截断。
 }
 
 function unitText(unit: string | null): string {
