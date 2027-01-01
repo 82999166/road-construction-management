@@ -56,6 +56,21 @@ import {
   type ConstructionWorkspaceTab,
 } from "@shared/constructionWorkspace";
 import { getUserFacingErrorMessage } from "@/lib/userFacingError";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  CircleHelp,
+  Download,
+  FileText,
+  Plus,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ConstructionIssuePriorityBadge } from "./ConstructionIssuePriorityBadge";
 
@@ -214,6 +229,7 @@ export default function ConstructionWorkspace({
     batches: Array<{ batch: number; ids: number[]; from: number; to: number }>;
     completed: number[];
   } | null>(null);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const filter = filters[tab];
   const input = useMemo(
     () => constructionFilterInput(projectId, tab, filter),
@@ -344,6 +360,7 @@ export default function ConstructionWorkspace({
   useEffect(() => {
     setDetail(null);
     setOutputPlan(null);
+    setMobileFilterOpen(false);
     setFilters({
       ledger: initialFilter("ledger"),
       review: initialFilter("review"),
@@ -377,6 +394,29 @@ export default function ConstructionWorkspace({
   const columnLabel = CONSTRUCTION_WORKSPACE_TABS.find(
     item => item.value === tab
   )?.label;
+  const todayInput = toChinaDateInput();
+  const isTodayRange =
+    filter.dateFrom === todayInput && filter.dateTo === todayInput;
+  const isAllDates = !filter.dateFrom && !filter.dateTo;
+  const mobileDateLabel = isAllDates
+    ? "不限日期"
+    : isTodayRange
+      ? `今天（${formatChinaDate(todayInput)}）`
+      : filter.dateFrom === filter.dateTo
+        ? formatChinaDate(filter.dateFrom)
+        : `${filter.dateFrom ? formatChinaDate(filter.dateFrom) : "不限开始"} 至 ${filter.dateTo ? formatChinaDate(filter.dateTo) : "不限结束"}`;
+  const activeMobileExtraCount =
+    (filter.createdBy !== "all" ? 1 : 0) +
+    (filter.status !== "all" ? 1 : 0) +
+    (filter.keyword.trim() ? 1 : 0) +
+    (filter.issueScope !== "all" ? 1 : 0) +
+    ((filter.issuePriority ?? "all") !== "all" ? 1 : 0) +
+    (!isTodayRange && !isAllDates ? 1 : 0);
+  const selectedSubmitterName =
+    filter.createdBy !== "all"
+      ? (submitters.data?.find(item => String(item.id) === filter.createdBy)
+          ?.name ?? "指定管理员")
+      : null;
   const dateRangeText =
     !filter.dateFrom && !filter.dateTo
       ? "不限日期"
@@ -661,6 +701,11 @@ export default function ConstructionWorkspace({
         <Button
           size="sm"
           variant="outline"
+          className={
+            mobile
+              ? "h-8 rounded-lg border-[#e3cdb7] bg-white px-3 text-xs text-[#6b4835] hover:bg-[#f7ecde]"
+              : undefined
+          }
           disabled={!listReady}
           onClick={() => {
             if (listReady && report.projectId === projectId) setDetail(report);
@@ -727,287 +772,703 @@ export default function ConstructionWorkspace({
       className="w-full min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere]"
       aria-label="施工四栏目工作区"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">
-            施工日报、现场影像与审核台账
-          </h2>
-          <p className="text-xs leading-5 text-muted-foreground">
-            日报台账包含全部符合条件日报，现场问题只是子视图，不搬走原日报。
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      {mobile ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {onCreate && caps?.canCreate ? (
-            <Button size="sm" disabled={!enabled} onClick={onCreate}>
+            <Button
+              size="sm"
+              disabled={!enabled}
+              onClick={onCreate}
+              className="h-10 rounded-xl bg-[#a65e2d] px-4 text-sm font-medium text-white shadow-[0_4px_12px_rgba(166,94,45,.22)] hover:bg-[#884a22]"
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
               新建施工日报
             </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label="施工管理帮助教程"
-            title="施工管理帮助教程"
-            onClick={() => setHelpOpen(true)}
-          >
-            帮助
-          </Button>
+          ) : (
+            <h2 className="text-sm font-semibold text-[#5b3b2e]">
+              施工日报台账
+            </h2>
+          )}
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9 rounded-xl border-[#e5d2be] bg-white px-2.5 text-xs text-[#6b4c3b] shadow-none hover:bg-[#f7ecde]"
+              disabled={
+                !enabled ||
+                reports.isFetching ||
+                summary.isFetching ||
+                capabilities.isFetching
+              }
+              onClick={refresh}
+            >
+              <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              刷新
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="施工管理帮助教程"
+              title="施工管理帮助教程"
+              className="h-9 rounded-xl border-[#e5d2be] bg-white px-2.5 text-xs text-[#6b4c3b] shadow-none hover:bg-[#f7ecde]"
+              onClick={() => setHelpOpen(true)}
+            >
+              <CircleHelp className="mr-1 h-3.5 w-3.5" />
+              帮助
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold">
+              施工日报、现场影像与审核台账
+            </h2>
+            <p className="text-xs leading-5 text-muted-foreground">
+              日报台账包含全部符合条件日报，现场问题只是子视图，不搬走原日报。
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {onCreate && caps?.canCreate ? (
+              <Button size="sm" disabled={!enabled} onClick={onCreate}>
+                新建施工日报
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="施工管理帮助教程"
+              title="施工管理帮助教程"
+              onClick={() => setHelpOpen(true)}
+            >
+              帮助
+            </Button>
+          </div>
+        </div>
+      )}
       <BusinessWorkspaceNavigation
         tabs={CONSTRUCTION_WORKSPACE_TABS}
         value={tab}
         onValueChange={setTab}
         label="施工工作区栏目"
+        compactMobile={mobile}
       />
       {!Number.isInteger(projectId) || projectId <= 0 ? (
-        <p className="rounded-lg border p-4 text-sm">
+        <p
+          className={
+            mobile
+              ? "rounded-2xl border border-[#ead9c8] bg-white p-4 text-center text-sm text-[#8f7566]"
+              : "rounded-lg border p-4 text-sm"
+          }
+        >
           请先选择已授权项目，未选择项目不会加载施工记录。
         </p>
       ) : (
         <>
-          <Card className="gap-0 py-0">
-            <CardContent className="space-y-2 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <p>
-                  <strong>{columnLabel}范围：</strong>
-                  {COLUMN_SCOPE[tab]} · {dateRangeText}
-                </p>
-                {tab === "issues" ? (
-                  <Button size="sm" variant="outline" onClick={returnToLedger}>
-                    在日报台账查看
-                  </Button>
-                ) : null}
-              </div>
-              <div
-                className={`grid min-w-0 grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))] gap-2 [&>div]:min-w-0 sm:grid-cols-2 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
-              >
-                <div className="flex min-w-0 flex-col items-center justify-center text-center">
-                  <Label
-                    htmlFor="construction-date-from"
-                    className="whitespace-nowrap text-center"
-                  >
-                    日报开始日期
-                  </Label>
-                  <Input
-                    id="construction-date-from"
-                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
-                    type="date"
-                    value={filter.dateFrom}
-                    max={filter.dateTo || undefined}
-                    onChange={event =>
-                      patchFilter({ dateFrom: event.target.value })
-                    }
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col items-center justify-center text-center">
-                  <Label
-                    htmlFor="construction-date-to"
-                    className="whitespace-nowrap text-center"
-                  >
-                    日报结束日期
-                  </Label>
-                  <Input
-                    id="construction-date-to"
-                    className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
-                    type="date"
-                    value={filter.dateTo}
-                    min={filter.dateFrom || undefined}
-                    onChange={event =>
-                      patchFilter({ dateTo: event.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="construction-submitter">提交管理员</Label>
-                  <select
-                    id="construction-submitter"
-                    className={`${selectClass} mt-1`}
-                    value={filter.createdBy}
-                    onChange={event =>
-                      patchFilter({ createdBy: event.target.value })
-                    }
-                  >
-                    <option value="all">全部管理员</option>
-                    {submitters.data?.map(item => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                  {submitters.isError ? (
-                    <p role="alert" className="text-xs">
-                      管理员选项读取失败
-                    </p>
+          {mobile ? (
+            <div className="rounded-2xl border border-[#ead9c8] bg-white p-2.5 shadow-[0_4px_14px_rgba(71,42,30,.04)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center rounded-xl bg-[#f5ebe0] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchFilter({
+                          dateFrom: todayInput,
+                          dateTo: todayInput,
+                        })
+                      }
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${isTodayRange ? "bg-white font-semibold text-[#9f582b] shadow-sm" : "text-[#7d6252]"}`}
+                    >
+                      今天
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearDates}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${isAllDates ? "bg-white font-semibold text-[#9f582b] shadow-sm" : "text-[#7d6252]"}`}
+                    >
+                      不限日期
+                    </button>
+                  </div>
+                  {!isTodayRange && !isAllDates ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff5e8] px-2 py-1 text-[0.6875rem] font-medium text-[#9f582b]">
+                      <CalendarDays className="h-3 w-3 shrink-0" />
+                      {mobileDateLabel}
+                    </span>
                   ) : null}
                 </div>
-                <div>
-                  <Label htmlFor="construction-status">日报状态</Label>
-                  <select
-                    id="construction-status"
-                    className={`${selectClass} mt-1`}
-                    value={filter.status}
-                    disabled={tab === "review" || tab === "archive"}
-                    onChange={event =>
-                      patchFilter({
-                        status: event.target
-                          .value as ConstructionWorkspaceFilter["status"],
-                      })
+                <div className="flex items-center gap-1.5">
+                  {tab === "issues" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-xl border-[#e5d2be] bg-[#fffaf4] px-2.5 text-xs text-[#6b4c3b]"
+                      onClick={returnToLedger}
+                    >
+                      在日报台账查看
+                    </Button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-expanded={mobileFilterOpen}
+                    onClick={() => setMobileFilterOpen(open => !open)}
+                    className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition-colors ${mobileFilterOpen || activeMobileExtraCount > 0 ? "border-[#d8a97c] bg-[#fff5e8] text-[#9f582b]" : "border-[#e5d2be] bg-[#fffaf4] text-[#6b4c3b]"}`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span>筛选</span>
+                    {activeMobileExtraCount > 0 ? (
+                      <span className="rounded-full bg-[#a65e2d] px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold text-white">
+                        {activeMobileExtraCount}
+                      </span>
+                    ) : null}
+                    {mobileFilterOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              {!mobileFilterOpen &&
+              (selectedSubmitterName ||
+                filter.status !== "all" ||
+                filter.keyword.trim() ||
+                filter.issueScope !== "all" ||
+                (filter.issuePriority ?? "all") !== "all") ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#f4e8dc] pt-2 text-[0.6875rem]">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {selectedSubmitterName ? (
+                      <span className="rounded-md bg-[#f7ede1] px-2 py-0.5 text-[#6d4934]">
+                        提交人：{selectedSubmitterName}
+                      </span>
+                    ) : null}
+                    {filter.status !== "all" ? (
+                      <span className="rounded-md bg-[#f7ede1] px-2 py-0.5 text-[#6d4934]">
+                        状态：{getBusinessStatusLabel(filter.status)}
+                      </span>
+                    ) : null}
+                    {filter.issueScope !== "all" ? (
+                      <span className="rounded-md bg-[#f7ede1] px-2 py-0.5 text-[#6d4934]">
+                        范围：
+                        {
+                          {
+                            all: "全部",
+                            recorded: "有记录",
+                            quality: "问题记录",
+                            safety: "历史安全",
+                            unreplied: "未回复",
+                            replied: "已回复",
+                          }[filter.issueScope]
+                        }
+                      </span>
+                    ) : null}
+                    {(filter.issuePriority ?? "all") !== "all" ? (
+                      <span className="rounded-md bg-[#f7ede1] px-2 py-0.5 text-[#6d4934]">
+                        等级：
+                        {
+                          {
+                            all: "全部",
+                            urgent: "紧急",
+                            normal: "一般",
+                            unclassified: "未分级",
+                          }[filter.issuePriority ?? "all"]
+                        }
+                      </span>
+                    ) : null}
+                    {filter.keyword.trim() ? (
+                      <span className="rounded-md bg-[#f7ede1] px-2 py-0.5 text-[#6d4934]">
+                        关键词：{filter.keyword.trim()}
+                      </span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className="font-medium text-[#9f582b]"
+                    onClick={() =>
+                      setFilters(current => ({
+                        ...current,
+                        [tab]: initialFilter(tab),
+                      }))
                     }
                   >
-                    <option value="all">
-                      {tab === "review"
-                        ? "仅待审核"
-                        : tab === "archive"
-                          ? "仅已归档"
-                          : "全部状态"}
-                    </option>
-                    {(
-                      [
-                        "draft",
-                        "submitted",
-                        "approved",
-                        "rejected",
-                        "locked",
-                      ] as const
-                    ).map(status => (
-                      <option key={status} value={status}>
-                        {getBusinessStatusLabel(status)}
-                      </option>
-                    ))}
-                  </select>
+                    重置
+                  </button>
                 </div>
-                {tab === "issues" || filter.issueScope !== "all" ? (
+              ) : null}
+              {mobileFilterOpen ? (
+                <div className="mt-2.5 space-y-2.5 border-t border-[#f2e5d7] pt-3">
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="construction-date-from"
+                        className="text-xs text-[#6e5242]"
+                      >
+                        开始日期
+                      </Label>
+                      <Input
+                        id="construction-date-from"
+                        className="mt-1 h-10 w-full min-w-0 rounded-xl border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm"
+                        type="date"
+                        value={filter.dateFrom}
+                        max={filter.dateTo || undefined}
+                        onChange={event =>
+                          patchFilter({ dateFrom: event.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="construction-date-to"
+                        className="text-xs text-[#6e5242]"
+                      >
+                        结束日期
+                      </Label>
+                      <Input
+                        id="construction-date-to"
+                        className="mt-1 h-10 w-full min-w-0 rounded-xl border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm"
+                        type="date"
+                        value={filter.dateTo}
+                        min={filter.dateFrom || undefined}
+                        onChange={event =>
+                          patchFilter({ dateTo: event.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="construction-submitter"
+                        className="text-xs text-[#6e5242]"
+                      >
+                        提交管理员
+                      </Label>
+                      <select
+                        id="construction-submitter"
+                        className="mt-1 h-10 w-full min-w-0 rounded-xl border border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm text-[#3b2118]"
+                        value={filter.createdBy}
+                        onChange={event =>
+                          patchFilter({ createdBy: event.target.value })
+                        }
+                      >
+                        <option value="all">全部管理员</option>
+                        {submitters.data?.map(item => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      {submitters.isError ? (
+                        <p role="alert" className="mt-1 text-xs text-rose-600">
+                          管理员选项读取失败
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="construction-status"
+                        className="text-xs text-[#6e5242]"
+                      >
+                        日报状态
+                      </Label>
+                      <select
+                        id="construction-status"
+                        className="mt-1 h-10 w-full min-w-0 rounded-xl border border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm text-[#3b2118] disabled:opacity-60"
+                        value={filter.status}
+                        disabled={tab === "review" || tab === "archive"}
+                        onChange={event =>
+                          patchFilter({
+                            status: event.target
+                              .value as ConstructionWorkspaceFilter["status"],
+                          })
+                        }
+                      >
+                        <option value="all">
+                          {tab === "review"
+                            ? "仅待审核"
+                            : tab === "archive"
+                              ? "仅已归档"
+                              : "全部状态"}
+                        </option>
+                        {(
+                          [
+                            "draft",
+                            "submitted",
+                            "approved",
+                            "rejected",
+                            "locked",
+                          ] as const
+                        ).map(status => (
+                          <option key={status} value={status}>
+                            {getBusinessStatusLabel(status)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  {tab === "issues" ||
+                  filter.issueScope !== "all" ||
+                  (filter.issuePriority ?? "all") !== "all" ? (
+                    <div className="grid min-w-0 grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <Label
+                          htmlFor="construction-issue-scope"
+                          className="text-xs text-[#6e5242]"
+                        >
+                          问题范围
+                        </Label>
+                        <select
+                          id="construction-issue-scope"
+                          className="mt-1 h-10 w-full min-w-0 rounded-xl border border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm text-[#3b2118]"
+                          value={filter.issueScope}
+                          onChange={event =>
+                            patchFilter({
+                              issueScope: event.target
+                                .value as ConstructionWorkspaceFilter["issueScope"],
+                            })
+                          }
+                        >
+                          <option value="all">
+                            {tab === "issues" ? "全部现场记录" : "全部日报"}
+                          </option>
+                          <option value="recorded">有问题 / 历史记录</option>
+                          <option value="quality">问题记录</option>
+                          {filter.issueScope === "safety" ? (
+                            <option value="safety">历史安全资料（只读）</option>
+                          ) : null}
+                          <option value="unreplied">未填写审核回复</option>
+                          <option value="replied">已填写审核回复</option>
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <Label
+                          htmlFor="construction-issue-priority"
+                          className="text-xs text-[#6e5242]"
+                        >
+                          问题等级
+                        </Label>
+                        <select
+                          id="construction-issue-priority"
+                          className="mt-1 h-10 w-full min-w-0 rounded-xl border border-[#e6d5c3] bg-[#fffaf4] px-2.5 text-sm text-[#3b2118]"
+                          value={filter.issuePriority ?? "all"}
+                          onChange={event =>
+                            patchFilter({
+                              issuePriority: event.target
+                                .value as ConstructionWorkspaceFilter["issuePriority"],
+                            })
+                          }
+                        >
+                          <option value="all">全部等级</option>
+                          <option value="urgent">紧急（红色）</option>
+                          <option value="normal">一般（黄色）</option>
+                          <option value="unclassified">历史未分级</option>
+                        </select>
+                      </div>
+                    </div>
+                  ) : null}
                   <div>
-                    <Label htmlFor="construction-issue-scope">
-                      问题视图范围
+                    <Label
+                      htmlFor="construction-keyword"
+                      className="text-xs text-[#6e5242]"
+                    >
+                      关键字搜索
                     </Label>
+                    <div className="relative mt-1">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8272]" />
+                      <Input
+                        id="construction-keyword"
+                        className="h-10 rounded-xl border-[#e6d5c3] bg-[#fffaf4] pl-9 text-sm"
+                        value={filter.keyword}
+                        maxLength={100}
+                        placeholder="搜索作业面、施工内容、计划或问题…"
+                        onChange={event =>
+                          patchFilter({ keyword: event.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 rounded-xl border-[#e5d2be] bg-white text-xs text-[#6b4c3b]"
+                      onClick={() =>
+                        setFilters(current => ({
+                          ...current,
+                          [tab]: initialFilter(tab),
+                        }))
+                      }
+                    >
+                      <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                      重置本栏筛选
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-9 rounded-xl bg-[#a65e2d] px-4 text-xs text-white hover:bg-[#884a22]"
+                      onClick={() => setMobileFilterOpen(false)}
+                    >
+                      完成
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {filter.dateFrom &&
+              filter.dateTo &&
+              filter.dateFrom > filter.dateTo ? (
+                <p role="alert" className="mt-2 text-xs text-rose-600">
+                  开始日期不能晚于结束日期
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <Card className="gap-0 py-0">
+              <CardContent className="space-y-2 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <p>
+                    <strong>{columnLabel}范围：</strong>
+                    {COLUMN_SCOPE[tab]} · {dateRangeText}
+                  </p>
+                  {tab === "issues" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={returnToLedger}
+                    >
+                      在日报台账查看
+                    </Button>
+                  ) : null}
+                </div>
+                <div
+                  className={`grid min-w-0 grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))] gap-2 [&>div]:min-w-0 sm:grid-cols-2 ${tab === "issues" || filter.issueScope !== "all" || (filter.issuePriority ?? "all") !== "all" ? "xl:grid-cols-8" : "xl:grid-cols-6"}`}
+                >
+                  <div className="flex min-w-0 flex-col items-center justify-center text-center">
+                    <Label
+                      htmlFor="construction-date-from"
+                      className="whitespace-nowrap text-center"
+                    >
+                      日报开始日期
+                    </Label>
+                    <Input
+                      id="construction-date-from"
+                      className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
+                      type="date"
+                      value={filter.dateFrom}
+                      max={filter.dateTo || undefined}
+                      onChange={event =>
+                        patchFilter({ dateFrom: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col items-center justify-center text-center">
+                    <Label
+                      htmlFor="construction-date-to"
+                      className="whitespace-nowrap text-center"
+                    >
+                      日报结束日期
+                    </Label>
+                    <Input
+                      id="construction-date-to"
+                      className="mt-1 h-11 w-full min-w-0 max-w-full px-2 text-center text-base sm:h-9 sm:text-sm"
+                      type="date"
+                      value={filter.dateTo}
+                      min={filter.dateFrom || undefined}
+                      onChange={event =>
+                        patchFilter({ dateTo: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="construction-submitter">提交管理员</Label>
                     <select
-                      id="construction-issue-scope"
+                      id="construction-submitter"
                       className={`${selectClass} mt-1`}
-                      value={filter.issueScope}
+                      value={filter.createdBy}
+                      onChange={event =>
+                        patchFilter({ createdBy: event.target.value })
+                      }
+                    >
+                      <option value="all">全部管理员</option>
+                      {submitters.data?.map(item => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    {submitters.isError ? (
+                      <p role="alert" className="text-xs">
+                        管理员选项读取失败
+                      </p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <Label htmlFor="construction-status">日报状态</Label>
+                    <select
+                      id="construction-status"
+                      className={`${selectClass} mt-1`}
+                      value={filter.status}
+                      disabled={tab === "review" || tab === "archive"}
                       onChange={event =>
                         patchFilter({
-                          issueScope: event.target
-                            .value as ConstructionWorkspaceFilter["issueScope"],
+                          status: event.target
+                            .value as ConstructionWorkspaceFilter["status"],
                         })
                       }
                     >
                       <option value="all">
-                        {tab === "issues" ? "全部现场记录" : "全部日报"}
+                        {tab === "review"
+                          ? "仅待审核"
+                          : tab === "archive"
+                            ? "仅已归档"
+                            : "全部状态"}
                       </option>
-                      <option value="recorded">有问题 / 历史记录</option>
-                      <option value="quality">问题记录</option>
-                      {filter.issueScope === "safety" ? (
-                        <option value="safety">历史安全资料（只读）</option>
-                      ) : null}
-                      <option value="unreplied">未填写审核回复</option>
-                      <option value="replied">已填写审核回复</option>
+                      {(
+                        [
+                          "draft",
+                          "submitted",
+                          "approved",
+                          "rejected",
+                          "locked",
+                        ] as const
+                      ).map(status => (
+                        <option key={status} value={status}>
+                          {getBusinessStatusLabel(status)}
+                        </option>
+                      ))}
                     </select>
                   </div>
-                ) : null}
-                {tab === "issues" ||
-                (filter.issuePriority ?? "all") !== "all" ? (
-                  <div>
-                    <Label htmlFor="construction-issue-priority">
-                      问题等级
-                    </Label>
-                    <select
-                      id="construction-issue-priority"
-                      className={`${selectClass} mt-1`}
-                      value={filter.issuePriority ?? "all"}
+                  {tab === "issues" || filter.issueScope !== "all" ? (
+                    <div>
+                      <Label htmlFor="construction-issue-scope">
+                        问题视图范围
+                      </Label>
+                      <select
+                        id="construction-issue-scope"
+                        className={`${selectClass} mt-1`}
+                        value={filter.issueScope}
+                        onChange={event =>
+                          patchFilter({
+                            issueScope: event.target
+                              .value as ConstructionWorkspaceFilter["issueScope"],
+                          })
+                        }
+                      >
+                        <option value="all">
+                          {tab === "issues" ? "全部现场记录" : "全部日报"}
+                        </option>
+                        <option value="recorded">有问题 / 历史记录</option>
+                        <option value="quality">问题记录</option>
+                        {filter.issueScope === "safety" ? (
+                          <option value="safety">历史安全资料（只读）</option>
+                        ) : null}
+                        <option value="unreplied">未填写审核回复</option>
+                        <option value="replied">已填写审核回复</option>
+                      </select>
+                    </div>
+                  ) : null}
+                  {tab === "issues" ||
+                  (filter.issuePriority ?? "all") !== "all" ? (
+                    <div>
+                      <Label htmlFor="construction-issue-priority">
+                        问题等级
+                      </Label>
+                      <select
+                        id="construction-issue-priority"
+                        className={`${selectClass} mt-1`}
+                        value={filter.issuePriority ?? "all"}
+                        onChange={event =>
+                          patchFilter({
+                            issuePriority: event.target
+                              .value as ConstructionWorkspaceFilter["issuePriority"],
+                          })
+                        }
+                      >
+                        <option value="all">全部等级</option>
+                        <option value="urgent">紧急（红色）</option>
+                        <option value="normal">一般（黄色）</option>
+                        <option value="unclassified">历史未分级</option>
+                      </select>
+                    </div>
+                  ) : null}
+                  <div className="col-span-2">
+                    <Label htmlFor="construction-keyword">关键字查询</Label>
+                    <Input
+                      id="construction-keyword"
+                      className="mt-1"
+                      value={filter.keyword}
+                      maxLength={100}
+                      placeholder="作业面、施工内容、计划、问题或回复"
                       onChange={event =>
-                        patchFilter({
-                          issuePriority: event.target
-                            .value as ConstructionWorkspaceFilter["issuePriority"],
-                        })
+                        patchFilter({ keyword: event.target.value })
                       }
-                    >
-                      <option value="all">全部等级</option>
-                      <option value="urgent">紧急（红色）</option>
-                      <option value="normal">一般（黄色）</option>
-                      <option value="unclassified">历史未分级</option>
-                    </select>
+                    />
                   </div>
-                ) : null}
-                <div className="col-span-2">
-                  <Label htmlFor="construction-keyword">关键字查询</Label>
-                  <Input
-                    id="construction-keyword"
-                    className="mt-1"
-                    value={filter.keyword}
-                    maxLength={100}
-                    placeholder="作业面、施工内容、计划、问题或回复"
-                    onChange={event =>
-                      patchFilter({ keyword: event.target.value })
-                    }
-                  />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-10 w-full sm:h-9 sm:w-auto"
-                  onClick={() =>
-                    patchFilter({
-                      dateFrom: toChinaDateInput(),
-                      dateTo: toChinaDateInput(),
-                    })
-                  }
-                >
-                  恢复当天
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-10 w-full sm:h-9 sm:w-auto"
-                  onClick={clearDates}
-                >
-                  不限日期
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-10 w-full sm:h-9 sm:w-auto"
-                  onClick={() =>
-                    setFilters(current => ({
-                      ...current,
-                      [tab]: initialFilter(tab),
-                    }))
-                  }
-                >
-                  重置本栏筛选
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-10 w-full sm:h-9 sm:w-auto"
-                  disabled={
-                    !enabled ||
-                    reports.isFetching ||
-                    summary.isFetching ||
-                    capabilities.isFetching
-                  }
-                  onClick={refresh}
-                >
-                  刷新台账
-                </Button>
-              </div>
-              <p className="text-xs leading-5 text-muted-foreground">
-                筛选按栏目独立保存，列表、统计、打印与导出使用同一筛选范围。
-                {tab === "archive" || tab === "review"
-                  ? "本栏目默认不限业务日期。"
-                  : "默认北京时间当天，查历史请选“不限日期”。"}
-              </p>
-              {filter.dateFrom &&
-              filter.dateTo &&
-              filter.dateFrom > filter.dateTo ? (
-                <p role="alert" className="text-sm text-destructive">
-                  开始日期不能晚于结束日期
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-10 w-full sm:h-9 sm:w-auto"
+                    onClick={() =>
+                      patchFilter({
+                        dateFrom: toChinaDateInput(),
+                        dateTo: toChinaDateInput(),
+                      })
+                    }
+                  >
+                    恢复当天
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-10 w-full sm:h-9 sm:w-auto"
+                    onClick={clearDates}
+                  >
+                    不限日期
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-10 w-full sm:h-9 sm:w-auto"
+                    onClick={() =>
+                      setFilters(current => ({
+                        ...current,
+                        [tab]: initialFilter(tab),
+                      }))
+                    }
+                  >
+                    重置本栏筛选
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-10 w-full sm:h-9 sm:w-auto"
+                    disabled={
+                      !enabled ||
+                      reports.isFetching ||
+                      summary.isFetching ||
+                      capabilities.isFetching
+                    }
+                    onClick={refresh}
+                  >
+                    刷新台账
+                  </Button>
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  筛选按栏目独立保存，列表、统计、打印与导出使用同一筛选范围。
+                  {tab === "archive" || tab === "review"
+                    ? "本栏目默认不限业务日期。"
+                    : "默认北京时间当天，查历史请选“不限日期”。"}
                 </p>
-              ) : null}
-            </CardContent>
-          </Card>
+                {filter.dateFrom &&
+                filter.dateTo &&
+                filter.dateFrom > filter.dateTo ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    开始日期不能晚于结束日期
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          )}
           {capabilities.isError ? (
             <p role="alert" className="rounded border p-3 text-sm">
               操作授权暂无法读取，已隐藏操作入口；请刷新重试。
@@ -1017,52 +1478,110 @@ export default function ConstructionWorkspace({
               正在确认当前项目操作授权，未确认前不显示旧项目数据或开放操作。
             </p>
           ) : null}
-          <div
-            className="grid grid-cols-2 gap-2 lg:grid-cols-4"
-            aria-label="当前筛选汇总"
-            aria-busy={enabled && !summaryReady && !summary.isError}
-          >
-            <Card className="gap-0 py-0">
-              <CardContent className="p-2">
-                <p className="text-xs text-muted-foreground">当前筛选日报</p>
-                <p className="text-lg font-semibold tabular-nums">
+          {mobile ? (
+            <div
+              className="grid grid-cols-4 divide-x divide-[#f2e5d7] rounded-2xl border border-[#ead9c8] bg-white px-1.5 py-3 shadow-[0_6px_18px_rgba(71,42,30,.05)]"
+              aria-label="当前筛选汇总"
+              aria-busy={enabled && !summaryReady && !summary.isError}
+            >
+              <div className="px-1.5 text-center">
+                <p className="text-base font-bold tabular-nums text-[#3b2118]">
                   {statistics?.total ?? "—"}
                 </p>
-              </CardContent>
-            </Card>
-            <button
-              type="button"
-              aria-label="下钻当前筛选待审核日报"
-              disabled={!summaryReady || !statistics?.submitted}
-              onClick={drillReview}
-              className="rounded-xl border bg-card p-2 text-left shadow-sm focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
-            >
-              <p className="text-xs text-muted-foreground">
-                待审核日报 · 点击下钻
-              </p>
-              <p className="text-lg font-semibold tabular-nums">
-                {statistics?.submitted ?? "—"}
-              </p>
-            </button>
-            <Card className="gap-0 py-0">
-              <CardContent className="p-2">
-                <p className="text-xs text-muted-foreground">已归档 / 已退回</p>
-                <p className="text-lg font-semibold tabular-nums">
-                  {statistics?.locked ?? "—"} / {statistics?.rejected ?? "—"}
+                <p className="mt-0.5 text-[0.6875rem] text-[#8f7566]">
+                  筛选日报
                 </p>
-              </CardContent>
-            </Card>
-            <Card className="gap-0 py-0">
-              <CardContent className="p-2">
-                <p className="text-xs text-muted-foreground">
-                  平均申报累计进度
+              </div>
+              <button
+                type="button"
+                aria-label="下钻当前筛选待审核日报"
+                disabled={!summaryReady || !statistics?.submitted}
+                onClick={drillReview}
+                className="px-1.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+              >
+                <p
+                  className={`text-base font-bold tabular-nums ${statistics?.submitted ? "text-[#b85c27]" : "text-[#3b2118]"}`}
+                >
+                  {statistics?.submitted ?? "—"}
                 </p>
-                <p className="text-lg font-semibold tabular-nums">
+                <p className="mt-0.5 inline-flex items-center justify-center gap-0.5 text-[0.6875rem] text-[#8f7566]">
+                  <span>待审核</span>
+                  {statistics?.submitted ? (
+                    <ChevronRight className="h-3 w-3 text-[#b85c27]" />
+                  ) : null}
+                </p>
+              </button>
+              <div className="px-1.5 text-center">
+                <p className="text-base font-bold tabular-nums text-[#3b2118]">
+                  {statistics?.locked ?? "—"}
+                  <span className="mx-0.5 text-xs font-normal text-[#b39b8b]">
+                    /
+                  </span>
+                  {statistics?.rejected ?? "—"}
+                </p>
+                <p className="mt-0.5 text-[0.6875rem] text-[#8f7566]">
+                  归档/退回
+                </p>
+              </div>
+              <div className="px-1.5 text-center">
+                <p className="text-base font-bold tabular-nums text-[#3b2118]">
                   {statistics ? `${statistics.averageProgressPercent}%` : "—"}
                 </p>
-              </CardContent>
-            </Card>
-          </div>
+                <p className="mt-0.5 text-[0.6875rem] text-[#8f7566]">
+                  平均进度
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+              aria-label="当前筛选汇总"
+              aria-busy={enabled && !summaryReady && !summary.isError}
+            >
+              <Card className="gap-0 py-0">
+                <CardContent className="p-2">
+                  <p className="text-xs text-muted-foreground">当前筛选日报</p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {statistics?.total ?? "—"}
+                  </p>
+                </CardContent>
+              </Card>
+              <button
+                type="button"
+                aria-label="下钻当前筛选待审核日报"
+                disabled={!summaryReady || !statistics?.submitted}
+                onClick={drillReview}
+                className="rounded-xl border bg-card p-2 text-left shadow-sm focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+              >
+                <p className="text-xs text-muted-foreground">
+                  待审核日报 · 点击下钻
+                </p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {statistics?.submitted ?? "—"}
+                </p>
+              </button>
+              <Card className="gap-0 py-0">
+                <CardContent className="p-2">
+                  <p className="text-xs text-muted-foreground">
+                    已归档 / 已退回
+                  </p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {statistics?.locked ?? "—"} / {statistics?.rejected ?? "—"}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="gap-0 py-0">
+                <CardContent className="p-2">
+                  <p className="text-xs text-muted-foreground">
+                    平均申报累计进度
+                  </p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {statistics ? `${statistics.averageProgressPercent}%` : "—"}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
           {tab === "issues" ? (
             <div
               className="flex flex-wrap items-center gap-2 text-xs"
@@ -1100,121 +1619,251 @@ export default function ConstructionWorkspace({
               正在读取当前筛选汇总，— 表示尚未确认。
             </p>
           ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-semibold" aria-label="当前栏目列表标题">
-                {columnLabel}列表 · 当前 {listReady ? rows.length : "—"} 份
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {dateRangeText} · 日期倒序 · 平均申报值非项目实际综合进度
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {caps?.canPrint ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!listReady || outputBusy}
-                  onClick={() => void beginOutput("print")}
+          {mobile ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  className="text-sm font-semibold text-[#3b2118]"
+                  aria-label="当前栏目列表标题"
                 >
-                  批量打印当前筛选日报
-                </Button>
-              ) : null}
-              {caps?.canExport ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!listReady || outputBusy}
-                  onClick={() => void beginOutput("export")}
-                >
-                  导出当前筛选 CSV
-                </Button>
-              ) : null}
-              {outputBusy ? (
-                <span role="status" className="text-sm">
-                  正在读取受控输出…
+                  {columnLabel}
+                </h3>
+                <span className="rounded-full bg-[#efe2d2] px-2 py-0.5 text-[0.6875rem] font-medium tabular-nums text-[#6d4934]">
+                  {listReady ? `${rows.length} 份` : "—"}
                 </span>
-              ) : null}
+                <span className="text-[0.6875rem] text-[#8f7566]">
+                  {mobileDateLabel}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {caps?.canPrint ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-lg border-[#e5d2be] bg-white px-2.5 text-xs text-[#6b4c3b] shadow-none hover:bg-[#f7ecde]"
+                    disabled={!listReady || outputBusy}
+                    onClick={() => void beginOutput("print")}
+                  >
+                    <Printer className="mr-1 h-3.5 w-3.5" />
+                    打印
+                  </Button>
+                ) : null}
+                {caps?.canExport ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-lg border-[#e5d2be] bg-white px-2.5 text-xs text-[#6b4c3b] shadow-none hover:bg-[#f7ecde]"
+                    disabled={!listReady || outputBusy}
+                    onClick={() => void beginOutput("export")}
+                  >
+                    <Download className="mr-1 h-3.5 w-3.5" />
+                    导出 CSV
+                  </Button>
+                ) : null}
+                {outputBusy ? (
+                  <span role="status" className="text-xs text-[#8f7566]">
+                    生成中…
+                  </span>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-semibold" aria-label="当前栏目列表标题">
+                  {columnLabel}列表 · 当前 {listReady ? rows.length : "—"} 份
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {dateRangeText} · 日期倒序 · 平均申报值非项目实际综合进度
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {caps?.canPrint ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!listReady || outputBusy}
+                    onClick={() => void beginOutput("print")}
+                  >
+                    批量打印当前筛选日报
+                  </Button>
+                ) : null}
+                {caps?.canExport ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!listReady || outputBusy}
+                    onClick={() => void beginOutput("export")}
+                  >
+                    导出当前筛选 CSV
+                  </Button>
+                ) : null}
+                {outputBusy ? (
+                  <span role="status" className="text-sm">
+                    正在读取受控输出…
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          )}
           {reports.isError ? (
-            <div role="alert" className="rounded border p-4 text-sm">
-              施工数据读取失败，不能视为空台账。请确认授权后点击“刷新台账”。
+            <div
+              role="alert"
+              className={
+                mobile
+                  ? "rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+                  : "rounded border p-4 text-sm"
+              }
+            >
+              施工数据读取失败，不能视为空台账。请确认授权后点击“刷新
+              {mobile ? "" : "台账"}”。
             </div>
           ) : enabled && !listReady ? (
-            <p role="status" className="rounded border p-4 text-sm">
+            <p
+              role="status"
+              className={
+                mobile
+                  ? "rounded-2xl border border-[#ead9c8] bg-white p-5 text-center text-sm text-[#8f7566]"
+                  : "rounded border p-4 text-sm"
+              }
+            >
               正在读取当前栏目真实施工日报…
             </p>
           ) : listReady && !rows.length ? (
-            <div className="space-y-2 rounded border border-dashed p-4 text-sm text-muted-foreground">
-              <p>
-                {columnLabel}在 {dateRangeText}{" "}
-                按当前提交人、状态、关键词及问题范围筛选暂无日报；不代表其他日期没有日报。
-              </p>
-              <p className="text-xs">
-                {COLUMN_SCOPE[tab]}。不会自动切换日期或生成演示记录。
-              </p>
-              {filter.dateFrom || filter.dateTo ? (
-                <Button size="sm" variant="outline" onClick={clearDates}>
-                  查看历史日报（不限日期）
-                </Button>
-              ) : (
-                <p className="text-xs">
-                  当前已不限日期，请核对提交人、状态或关键词等其他筛选条件。
+            mobile ? (
+              <div className="rounded-2xl border border-dashed border-[#dfc9b3] bg-[#fffaf4] px-5 py-7 text-center">
+                <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#f5e6d5] text-[#a65e2d]">
+                  <FileText className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-sm font-semibold text-[#4a2c1f]">
+                  {isTodayRange
+                    ? "今日暂无施工日报"
+                    : `${columnLabel}暂无符合条件的日报`}
                 </p>
-              )}
-            </div>
+                <p className="mt-1 text-xs leading-5 text-[#8f7566]">
+                  当前筛选：{mobileDateLabel} · 不代表其他日期没有记录
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {filter.dateFrom || filter.dateTo ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 rounded-xl border-[#d9be9f] bg-white text-xs text-[#6d4934] hover:bg-[#f7ecde]"
+                      onClick={clearDates}
+                    >
+                      查看历史日报（不限日期）
+                    </Button>
+                  ) : null}
+                  {onCreate && caps?.canCreate ? (
+                    <Button
+                      size="sm"
+                      className="h-9 rounded-xl bg-[#a65e2d] text-xs text-white hover:bg-[#884a22]"
+                      onClick={onCreate}
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      新建施工日报
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2 rounded border border-dashed p-4 text-sm text-muted-foreground">
+                <p>
+                  {columnLabel}在 {dateRangeText}{" "}
+                  按当前提交人、状态、关键词及问题范围筛选暂无日报；不代表其他日期没有日报。
+                </p>
+                <p className="text-xs">
+                  {COLUMN_SCOPE[tab]}。不会自动切换日期或生成演示记录。
+                </p>
+                {filter.dateFrom || filter.dateTo ? (
+                  <Button size="sm" variant="outline" onClick={clearDates}>
+                    查看历史日报（不限日期）
+                  </Button>
+                ) : (
+                  <p className="text-xs">
+                    当前已不限日期，请核对提交人、状态或关键词等其他筛选条件。
+                  </p>
+                )}
+              </div>
+            )
           ) : listReady ? (
             mobile ? (
               <div className="space-y-3">
                 {pagination.pageRows.map(report => (
-                  <Card key={report.id}>
+                  <Card
+                    key={report.id}
+                    className="gap-0 rounded-2xl border-[#ead9c8] bg-white py-0 shadow-[0_6px_18px_rgba(71,42,30,.05)]"
+                  >
                     <CardContent className="min-w-0 space-y-3 p-4">
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <h3 className="whitespace-pre-wrap font-semibold">
-                          {formatChinaDate(report.reportDate)} ·{" "}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <h3 className="min-w-0 flex-1 whitespace-pre-wrap text-base font-semibold leading-snug text-[#3b2118]">
                           {report.workArea}
                         </h3>
-                        <BusinessStatusBadge status={report.status} />
+                        <div className="shrink-0">
+                          <BusinessStatusBadge status={report.status} />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#7c6151]">
+                        <span className="rounded-md bg-[#f6ece0] px-2 py-0.5 font-medium text-[#6d4934]">
+                          {formatChinaDate(report.reportDate)}
+                        </span>
+                        <span className="rounded-md bg-[#f8f2ea] px-2 py-0.5">
+                          {CONSTRUCTION_WEATHER[report.weather]}
+                        </span>
+                        <span className="rounded-md bg-[#eef6ef] px-2 py-0.5 font-medium tabular-nums text-[#2f6844]">
+                          进度 {Number(report.progressPercent).toFixed(2)}%
+                        </span>
+                        <span className="text-[#8f7566]">
+                          填报：{report.createdByName}
+                        </span>
                       </div>
                       <StoredDocumentNumber record={report} />
-                      <p className="text-xs text-muted-foreground">
-                        {report.createdByName} ·{" "}
-                        {CONSTRUCTION_WEATHER[report.weather]} · 累计{" "}
-                        {Number(report.progressPercent).toFixed(2)}%
-                      </p>
-                      <p className="whitespace-pre-wrap text-sm leading-6">
-                        {report.workContent}
-                      </p>
+                      <div className="rounded-xl bg-[#fcf8f2] px-3.5 py-2.5">
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-[#3b2118]">
+                          {report.workContent}
+                        </p>
+                        {report.constructionPlan?.trim() ? (
+                          <p className="mt-2 border-t border-[#efe4d6] pt-2 whitespace-pre-wrap text-xs leading-5 text-[#7c6151]">
+                            施工计划：{report.constructionPlan}
+                          </p>
+                        ) : null}
+                      </div>
                       {report.issueNotes?.trim() ? (
                         <div
-                          className={`space-y-1.5 rounded-lg border p-2.5 ${report.issuePriority === "urgent" ? "border-red-200 bg-red-50" : report.issuePriority === "normal" ? "border-yellow-200 bg-yellow-50" : "border-border bg-muted/30"}`}
+                          className={`space-y-1.5 rounded-xl border p-3 ${report.issuePriority === "urgent" ? "border-red-200 bg-red-50/80" : report.issuePriority === "normal" ? "border-amber-200 bg-amber-50/80" : "border-[#ead9c8] bg-[#fffaf4]"}`}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium">
-                              问题记录
+                            <span className="text-xs font-semibold text-[#5b3b2e]">
+                              现场问题
                             </span>
                             <ConstructionIssuePriorityBadge
                               priority={report.issuePriority}
                               issueNotes={report.issueNotes}
                             />
                           </div>
-                          <p className="whitespace-pre-wrap text-sm leading-6">
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-[#3b2118]">
                             {report.issueNotes}
                           </p>
                         </div>
                       ) : null}
                       {report.safetyNotes?.trim() ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[#8f7566]">
                           历史安全资料已保留，可在详情查看。
                         </p>
                       ) : null}
                       {report.reviewReply ? (
-                        <p className="whitespace-pre-wrap rounded border p-2 text-sm leading-6">
-                          主管回复：{report.reviewReply}
-                        </p>
+                        <div className="rounded-xl border border-[#dfcfb9] bg-[#faf3e8] px-3 py-2.5">
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-[#4a2c1f]">
+                            <span className="font-medium text-[#7b5235]">
+                              主管回复：
+                            </span>
+                            {report.reviewReply}
+                          </p>
+                        </div>
                       ) : null}
-                      {actions(report)}
+                      <div className="border-t border-[#f2e6d9] pt-2.5">
+                        {actions(report)}
+                      </div>
                     </CardContent>
                   </Card>
                 ))}

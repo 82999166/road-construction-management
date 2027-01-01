@@ -12,6 +12,7 @@ export interface BusinessWorkspaceNavigationProps<T extends string> {
   onValueChange: (value: T) => void;
   label: string;
   disabled?: boolean;
+  compactMobile?: boolean;
 }
 
 /** Business modules wrap on small screens; navigation never widens the page. */
@@ -21,6 +22,7 @@ export function BusinessWorkspaceNavigation<T extends string>({
   onValueChange,
   label,
   disabled = false,
+  compactMobile = false,
 }: BusinessWorkspaceNavigationProps<T>) {
   const id = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -55,12 +57,15 @@ export function BusinessWorkspaceNavigation<T extends string>({
       : tabs.length === 5
         ? "lg:grid-cols-5"
         : "lg:grid-cols-4";
+  const containerClass = compactMobile
+    ? `grid w-full min-w-0 ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-2"} gap-1 rounded-2xl border border-[#e7d4bf] bg-[#f3e7d8]/90 p-1 text-[#5b3b2e] shadow-[inset_0_1px_2px_rgba(74,42,29,.05)] ${desktopColumns}`
+    : `grid w-full min-w-0 grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/40 p-1.5 text-foreground ${desktopColumns}`;
   return (
     <div
       role="tablist"
       aria-label={label}
       aria-disabled={disabled || undefined}
-      className={`grid w-full min-w-0 grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/40 p-1.5 text-foreground ${desktopColumns}`}
+      className={containerClass}
     >
       {tabs.map((tab, index) => (
         <button
@@ -76,7 +81,11 @@ export function BusinessWorkspaceNavigation<T extends string>({
           disabled={disabled}
           onClick={() => onValueChange(tab.value)}
           onKeyDown={event => move(event, index)}
-          className={`flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-medium leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${value === tab.value ? "border-primary/25 bg-background text-primary shadow-sm" : "border-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"}`}
+          className={
+            compactMobile
+              ? `flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-xs font-medium leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${value === tab.value ? "border-[#e3c7ab] bg-white font-semibold text-[#9f582b] shadow-[0_2px_8px_rgba(110,58,28,.1)]" : "border-transparent text-[#7d6252] hover:bg-white/60 hover:text-[#4a2c1f]"}`
+              : `flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-medium leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${value === tab.value ? "border-primary/25 bg-background text-primary shadow-sm" : "border-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"}`
+          }
         >
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">
             {tab.label}

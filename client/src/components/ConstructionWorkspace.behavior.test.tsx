@@ -269,6 +269,22 @@ describe("施工真实组件及屏幕分页行为", () => {
     expect(html).not.toContain("<table");
     expect(mock.capabilities.mock.calls[0][0].surface).toBe("mobile");
   });
+  it("手机端默认收起复杂筛选表单，提供单行四栏切换、快捷日期与紧凑四格汇总", () => {
+    const html = renderToStaticMarkup(
+      <ConstructionWorkspace projectId={10} mobile onCreate={vi.fn()} />
+    );
+    expect(html).toContain("新建施工日报");
+    expect(html).toContain("grid-cols-4");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("今天");
+    expect(html).toContain("不限日期");
+    expect(html).toContain("筛选日报");
+    expect(html).toContain("平均进度");
+    expect(html).not.toContain('id="construction-keyword"');
+    expect(html).not.toContain(
+      "日报台账包含全部符合条件日报，现场问题只是子视图"
+    );
+  });
   it("详情集中展示审核结果、审核人时间、完整问题和回复，且影像有独立enabled门控", () => {
     const html = renderToStaticMarkup(
       <ConstructionReportDetail report={report()} active={false} />

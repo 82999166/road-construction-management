@@ -698,28 +698,34 @@ export default function MobileConstructionPage() {
 
   return (
     <div className="min-h-screen bg-[#f8f1e7] text-[#3b2118]">
-      <div className="mobile-viewport-shell mx-auto min-h-screen max-w-xl bg-[#fdf7ee] pb-24 shadow-[0_0_50px_rgba(71,42,29,.12)]">
-        <header className="bg-[#3a2117] px-5 pb-7 pt-5 text-[#fff7ea]">
-          <div className="flex items-center justify-between">
+      <div className="mobile-viewport-shell mx-auto min-h-screen max-w-xl bg-[#fdf7ee] pb-[calc(6rem+env(safe-area-inset-bottom))] shadow-[0_0_50px_rgba(71,42,29,.12)]">
+        <header className="relative overflow-hidden bg-[#3a2117] px-4 pb-4 pt-4 text-[#fff7ea]">
+          <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#d99855]/20 blur-2xl" />
+          <div className="relative flex items-center justify-between">
             <button
               aria-label="返回移动工作台"
-              className="grid h-10 w-10 place-items-center rounded-full bg-white/10"
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 transition-colors active:bg-white/20"
               onClick={() => navigate("/mobile")}
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-4.5 w-4.5" />
             </button>
             <div className="text-center">
-              <p className="text-sm font-semibold">施工现场</p>
-              <p className="mt-0.5 text-xs text-[#e8cfb2]">
-                日报 · 进度 · 安全问题
+              <p className="text-sm font-semibold tracking-wide">施工现场</p>
+              <p className="mt-0.5 text-[0.6875rem] text-[#e8cfb2]">
+                施工日报 · 现场影像 · 审核台账
               </p>
             </div>
-            <span className="h-10 w-10" aria-hidden="true" />
+            <span
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[#f0bd7d]"
+              aria-hidden="true"
+            >
+              <HardHat className="h-4.5 w-4.5" />
+            </span>
           </div>
-          <div className="mt-6">
+          <div className="relative mt-3.5">
             <Label
               htmlFor="construction-project"
-              className="text-xs text-[#e8cfb2]"
+              className="mb-1 block px-0.5 text-[0.6875rem] text-[#e8cfb2]"
             >
               当前项目
             </Label>
@@ -729,7 +735,7 @@ export default function MobileConstructionPage() {
             >
               <SelectTrigger
                 id="construction-project"
-                className="mt-1 h-11 w-full min-w-0 border-white/15 bg-white/10 text-[#fff7ea]"
+                className="h-10 w-full min-w-0 rounded-xl border-white/15 bg-white/10 text-sm text-[#fff7ea]"
               >
                 <SelectValue placeholder="请选择已授权项目" />
               </SelectTrigger>
@@ -744,7 +750,7 @@ export default function MobileConstructionPage() {
           </div>
         </header>
 
-        <main className="space-y-5 px-5 pt-5">
+        <main className="space-y-3.5 px-4 pt-4">
           {!projectOptions.isLoading && !projectOptions.data?.length ? (
             <Card className="border-[#ead9c8] bg-white">
               <CardContent className="p-5 text-center text-sm text-[#8f7566]">
@@ -773,6 +779,7 @@ export default function MobileConstructionPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="h-8 rounded-lg border-[#e3cdb7] bg-[#fffaf4] px-3 text-xs text-[#6b4835] hover:bg-[#f7ecde]"
                       onClick={() => openEdit(report)}
                     >
                       <Pencil className="mr-1 h-3.5 w-3.5" />
@@ -782,6 +789,7 @@ export default function MobileConstructionPage() {
                   {isOwner && report.status === "draft" ? (
                     <Button
                       size="sm"
+                      className="h-8 rounded-lg bg-[#a65e2d] px-3 text-xs text-white hover:bg-[#884a22]"
                       disabled={submitForReview.isPending}
                       onClick={() =>
                         submitForReview.mutate({
@@ -798,6 +806,7 @@ export default function MobileConstructionPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="h-8 rounded-lg border-[#d8a97c] bg-[#fff6eb] px-3 text-xs font-medium text-[#9f582b] hover:bg-[#fbead6]"
                       onClick={() => {
                         setReviewTarget(report);
                         setReviewReply("");

@@ -56,6 +56,19 @@ describe("四模块共用栏目导航", () => {
     expect(html).toContain('aria-selected="true"');
     expect(html).not.toContain("overflow-x-auto");
   });
+  it("移动端紧凑模式将四栏目排成单行分段导航", () => {
+    const html = renderToStaticMarkup(
+      <BusinessWorkspaceNavigation
+        tabs={tabs}
+        value="ledger"
+        onValueChange={() => {}}
+        label="业务工作区栏目"
+        compactMobile
+      />
+    );
+    expect(html).toContain("grid-cols-4");
+    expect(html).toContain('aria-selected="true"');
+  });
   it("方向键循环切换并支持首尾键", () => {
     const { rows, onValueChange } = buttons();
     const preventDefault = vi.fn();
