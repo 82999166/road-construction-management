@@ -223,6 +223,15 @@ describe("PC 菜单分类折叠与导航", () => {
     expect(heading(renderer, "总览工作台").props["aria-expanded"]).toBe(true);
     expect(heading(renderer, "项目与人员").props["aria-expanded"]).toBe(true);
     expect(heading(renderer, "设备与运输").props["aria-expanded"]).toBe(false);
+    const activeGroupPanel = renderer.root.findByProps({
+      id: heading(renderer, "项目与人员").props["aria-controls"],
+    });
+    expect(activeGroupPanel.props.className).toContain("border-t");
+    expect(
+      activeGroupPanel
+        .findAllByType("div")
+        .some(node => String(node.props.className ?? "").includes("border-l"))
+    ).toBe(true);
     expect(isVisible(menuButton(renderer, "运输管理"))).toBe(false);
     await act(async () => {
       heading(renderer, "设备与运输").props.onClick();

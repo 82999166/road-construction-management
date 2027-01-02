@@ -204,6 +204,30 @@ html[data-layout-scale="large"] .mobile-viewport-shell {
   scrollbar-width: thin;
 }
 
+/* 超级管理后台深色侧栏细滚动条：避免在 Windows 浏览器中出现刺眼的亮白原生滚动槽。 */
+.admin-sidebar-scroll {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(159, 177, 173, 0.28) transparent;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(159, 177, 173, 0.24);
+  border-radius: 9999px;
+}
+
+.admin-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(159, 177, 173, 0.42);
+}
+
 @media (max-width: 639px) {
   .ledger-table-shell [data-slot="table"] {
     font-size: 0.75rem;
